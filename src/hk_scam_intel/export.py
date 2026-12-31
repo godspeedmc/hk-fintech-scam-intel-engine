@@ -171,6 +171,18 @@ def export_pages_bundle(
     modes = source_modes or {"hkma_fraud_scams": "snapshot", "hkma_scam_alerts": "snapshot", "hkpf": "snapshot"}
     overall_mode = "live" if modes.get("hkma_fraud_scams") == "live" else "snapshot"
 
+    # Stratified sample across all clusters so every campaign cluster appears in the 2D SVD scatter
+    all_pts = clustering.get("points", [])
+    sampled_pts: list[dict[str, Any]] = []
+    per_cluster_counts: dict[int, int] = {}
+    for pt in all_pts:
+        cid = int(pt.get("cluster_id", -1))
+        if per_cluster_counts.get(cid, 0) < 45:
+            sampled_pts.append(pt)
+            per_cluster_counts[cid] = per_cluster_counts.get(cid, 0) + 1
+        if len(sampled_pts) >= 315:
+            break
+
     payload: dict[str, Any] = {
         "meta": {
             "generated_at_utc": datetime.now(UTC).isoformat(),
@@ -205,7 +217,7 @@ def export_pages_bundle(
             "optimal_k": clustering.get("optimal_k", 0),
             "silhouette_score": clustering.get("silhouette_score", 0.0),
             "summary": clustering.get("clusters", []),
-            "points": clustering.get("points", [])[:250],
+            "points": sampled_pts,
         },
         "iocs": iocs,
         "model": browser_model,
