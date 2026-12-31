@@ -1,0 +1,433 @@
+banks:
+  - bank_id: hsbc
+    name_en: HSBC Hong Kong
+    name_zh: 香港上海滙豐銀行
+    bank_type: retail
+    official_domains:
+      - hsbc.com.hk
+      - personal.hsbc.com.hk
+      - business.hsbc.com.hk
+      - payme.hsbc.com.hk
+    aliases:
+      - hsbc
+      - hongkong and shanghai banking
+      - 滙豐
+      - 匯豐
+    hq_lat: 22.2801
+    hq_lon: 114.1594
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: hangseng
+    name_en: Hang Seng Bank
+    name_zh: 恒生銀行
+    bank_type: retail
+    official_domains:
+      - hangseng.com
+      - ebanking.hangseng.com
+      - cms.hangseng.com
+    aliases:
+      - hang seng
+      - hangseng
+      - 恒生
+      - 恆生
+    hq_lat: 22.2839
+    hq_lon: 114.1563
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: bochk
+    name_en: Bank of China (Hong Kong)
+    name_zh: 中國銀行（香港）
+    bank_type: retail
+    official_domains:
+      - bochk.com
+      - its.bochk.com
+      - boci.com.hk
+    aliases:
+      - bank of china
+      - bochk
+      - boc (hong kong)
+      - 中銀香港
+      - 中國銀行
+    hq_lat: 22.2793
+    hq_lon: 114.1615
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: scb
+    name_en: Standard Chartered Hong Kong
+    name_zh: 渣打銀行（香港）
+    bank_type: retail
+    official_domains:
+      - sc.com
+      - ibank.standardchartered.com.hk
+      - standardchartered.com.hk
+    aliases:
+      - standard chartered
+      - scb
+      - 渣打
+    hq_lat: 22.2806
+    hq_lon: 114.1587
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: bea
+    name_en: Bank of East Asia
+    name_zh: 東亞銀行
+    bank_type: retail
+    official_domains:
+      - hkbea.com
+      - cyberbanking.hkbea.com
+    aliases:
+      - bank of east asia
+      - hkbea
+      - bea
+      - 東亞銀行
+    hq_lat: 22.2816
+    hq_lon: 114.1575
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: dbs
+    name_en: DBS Bank (Hong Kong)
+    name_zh: 星展銀行（香港）
+    bank_type: retail
+    official_domains:
+      - dbs.com.hk
+      - internet-banking.hk.dbs.com
+    aliases:
+      - dbs
+      - 星展
+    hq_lat: 22.2845
+    hq_lon: 114.1548
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: citi
+    name_en: Citibank (Hong Kong)
+    name_zh: 花旗銀行（香港）
+    bank_type: retail
+    official_domains:
+      - citibank.com.hk
+      - citi.com.hk
+    aliases:
+      - citibank
+      - citi
+      - 花旗
+    hq_lat: 22.3133
+    hq_lon: 114.2194
+    district_en: Kwun Tong
+    district_zh: 觀塘區
+    region_en: Kowloon
+    region_zh: 九龍
+
+  - bank_id: ocbc
+    name_en: OCBC Bank (Hong Kong)
+    name_zh: 華僑銀行（香港）
+    bank_type: retail
+    official_domains:
+      - ocbc.com.hk
+      - ocbcwhhk.com
+    aliases:
+      - ocbc
+      - wing hang
+      - 華僑銀行
+      - 華僑永亨
+    hq_lat: 22.2852
+    hq_lon: 114.1538
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: icbcasia
+    name_en: ICBC (Asia)
+    name_zh: 中國工商銀行（亞洲）
+    bank_type: retail
+    official_domains:
+      - icbcasia.com
+      - myebank.icbcasia.com
+    aliases:
+      - icbc
+      - industrial and commercial bank
+      - 工銀亞洲
+      - 工商銀行
+    hq_lat: 22.2788
+    hq_lon: 114.1608
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: cmbwinglung
+    name_en: CMB Wing Lung Bank
+    name_zh: 招商永隆銀行
+    bank_type: retail
+    official_domains:
+      - cmbwinglungbank.com
+      - net.cmbwinglungbank.com
+    aliases:
+      - wing lung
+      - cmb wing lung
+      - 招商永隆
+      - 永隆
+    hq_lat: 22.2830
+    hq_lon: 114.1570
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: dahsing
+    name_en: Dah Sing Bank
+    name_zh: 大新銀行
+    bank_type: retail
+    official_domains:
+      - dahsing.com
+      - ebanking.dahsing.com
+    aliases:
+      - dah sing
+      - dahsing
+      - 大新
+    hq_lat: 22.2782
+    hq_lon: 114.1738
+    district_en: Wan Chai
+    district_zh: 灣仔區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: chbank
+    name_en: Chong Hing Bank
+    name_zh: 創興銀行
+    bank_type: retail
+    official_domains:
+      - chbank.com
+      - ebanking.chbank.com
+    aliases:
+      - chong hing
+      - chbank
+      - 創興
+    hq_lat: 22.2841
+    hq_lon: 114.1560
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: zabank
+    name_en: ZA Bank
+    name_zh: 眾安銀行
+    bank_type: virtual
+    official_domains:
+      - bank.za.group
+      - za.group
+    aliases:
+      - za bank
+      - zabank
+      - zhongan
+      - 眾安銀行
+      - 眾安
+    hq_lat: 22.2610
+    hq_lon: 114.1310
+    district_en: Southern
+    district_zh: 南區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: mox
+    name_en: Mox Bank
+    name_zh: Mox 虛擬銀行
+    bank_type: virtual
+    official_domains:
+      - mox.com
+    aliases:
+      - mox bank
+      - mox
+    hq_lat: 22.2869
+    hq_lon: 114.2121
+    district_en: Eastern
+    district_zh: 東區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: welab
+    name_en: WeLab Bank
+    name_zh: 匯立銀行
+    bank_type: virtual
+    official_domains:
+      - welab.bank
+      - welab.co
+    aliases:
+      - welab
+      - 匯立銀行
+      - 匯立
+    hq_lat: 22.2862
+    hq_lon: 114.2111
+    district_en: Eastern
+    district_zh: 東區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: livi
+    name_en: Livi Bank
+    name_zh: 理慧銀行
+    bank_type: virtual
+    official_domains:
+      - livibank.com
+    aliases:
+      - livi bank
+      - livibank
+      - 理慧銀行
+    hq_lat: 22.3031
+    hq_lon: 114.1604
+    district_en: Yau Tsim Mong
+    district_zh: 油尖旺區
+    region_en: Kowloon
+    region_zh: 九龍
+
+  - bank_id: antbank
+    name_en: Ant Bank (Hong Kong)
+    name_zh: 螞蟻銀行（香港）
+    bank_type: virtual
+    official_domains:
+      - antbank.hk
+    aliases:
+      - ant bank
+      - antbank
+      - 螞蟻銀行
+    hq_lat: 22.2784
+    hq_lon: 114.1823
+    district_en: Wan Chai
+    district_zh: 灣仔區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: fusionbank
+    name_en: Fusion Bank
+    name_zh: 富融銀行
+    bank_type: virtual
+    official_domains:
+      - fusionbank.com
+    aliases:
+      - fusion bank
+      - fusionbank
+      - 富融銀行
+    hq_lat: 22.2990
+    hq_lon: 114.1722
+    district_en: Yau Tsim Mong
+    district_zh: 油尖旺區
+    region_en: Kowloon
+    region_zh: 九龍
+
+  - bank_id: paobank
+    name_en: PAObank
+    name_zh: 平安壹賬通銀行
+    bank_type: virtual
+    official_domains:
+      - paob.com.hk
+    aliases:
+      - paobank
+      - ping an oneconnect
+      - 平安壹賬通
+    hq_lat: 22.3156
+    hq_lon: 114.2151
+    district_en: Kwun Tong
+    district_zh: 觀塘區
+    region_en: Kowloon
+    region_zh: 九龍
+
+  - bank_id: alipayhk
+    name_en: AlipayHK
+    name_zh: 支付寶香港
+    bank_type: svf
+    official_domains:
+      - alipayhk.com
+    aliases:
+      - alipayhk
+      - alipay hk
+      - 支付寶香港
+    hq_lat: 22.2785
+    hq_lon: 114.1842
+    district_en: Wan Chai
+    district_zh: 灣仔區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: octopus
+    name_en: Octopus Cards
+    name_zh: 八達通
+    bank_type: svf
+    official_domains:
+      - octopus.com.hk
+    aliases:
+      - octopus
+      - 八達通
+    hq_lat: 22.3237
+    hq_lon: 114.2096
+    district_en: Kwun Tong
+    district_zh: 觀塘區
+    region_en: Kowloon
+    region_zh: 九龍
+
+  - bank_id: payme
+    name_en: PayMe from HSBC
+    name_zh: PayMe（滙豐）
+    bank_type: svf
+    official_domains:
+      - payme.hsbc.com.hk
+    aliases:
+      - payme
+    hq_lat: 22.2804
+    hq_lon: 114.1599
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: hkma
+    name_en: Hong Kong Monetary Authority
+    name_zh: 香港金融管理局
+    bank_type: regulator
+    official_domains:
+      - hkma.gov.hk
+      - apidocs.hkma.gov.hk
+      - fps.hkicl.com.hk
+    aliases:
+      - hkma
+      - monetary authority
+      - fps
+      - 金管局
+      - 金融管理局
+      - 轉數快
+    hq_lat: 22.2855
+    hq_lon: 114.1588
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: other
+    name_en: Other Licensed Bank / SVF
+    name_zh: 其他持牌銀行／儲值支付工具
+    bank_type: other
+    official_domains: []
+    aliases: []
+    hq_lat: 22.3193
+    hq_lon: 114.1694
+    district_en: Yau Tsim Mong
+    district_zh: 油尖旺區
+    region_en: Kowloon
+    region_zh: 九龍

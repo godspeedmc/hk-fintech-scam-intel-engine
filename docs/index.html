@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HK Financial Scam &amp; Phishing Threat Intelligence Pipeline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #070d19;
+      --surface: #0e1628;
+      --card: #111c33;
+      --border: #1e2d4a;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-fg: #082f49;
+      --accent: #a855f7;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #10b981;
+    }
+    body {
+      background: radial-gradient(circle at top right, #0f1f3d 0%, var(--bg) 55%);
+      color: var(--fg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Noto Sans TC", sans-serif;
+    }
+    .glass-card {
+      background: rgba(17, 28, 51, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+    }
+    /* Dark filter scoped strictly to Leaflet tiles when Dark OSM basemap is active */
+    #hk-threat-map.dark-osm-tiles .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #0e1628 !important;
+      color: #f1f5f9 !important;
+      border: 1px solid #334155;
+    }
+    .risk-badge-critical { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .risk-badge-high { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .risk-badge-medium { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .risk-badge-low { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    code.ioc-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.75rem;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased m-0 p-4 sm:p-6">
+  <div class="max-w-7xl mx-auto space-y-5">
+    <!-- Top Header Bar -->
+    <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span id="badge-source" class="px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/35">LOADING...</span>
+          <span id="hdr-feeds" class="text-[var(--muted)]">HKMA Scam Alert API · HKPF / CyberDefender · DuckDB · Dual-Head ML</span>
+        </div>
+        <h1 id="hdr-title" class="text-xl sm:text-2xl font-bold tracking-tight mt-1.5 text-white">
+          Hong Kong Financial Scam &amp; Phishing Threat Intelligence Pipeline
+        </h1>
+        <p id="hdr-sub" class="text-xs sm:text-sm text-[var(--muted)] mt-0.5">
+          Real-Time URL/SMS Impersonation Classifier · Coordinated Phishing Wave Detection · Defanged SOC Threat Feed
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <!-- Mandatory Bilingual EN | 繁體中文 Switch -->
+        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5 text-xs font-semibold" role="group" aria-label="Language switch">
+          <button id="lang-en" onclick="setLang('en')" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-fg)] transition">EN</button>
+          <button id="lang-zh" onclick="setLang('zh_HK')" class="px-3 py-1.5 rounded-md text-[var(--muted)] hover:text-white transition">繁體中文</button>
+        </div>
+
+        <nav class="flex flex-wrap gap-1.5">
+          <button id="tab-btn-scorer" onclick="switchTab('scorer')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-fg)] transition">URL / SMS Scorer</button>
+          <button id="tab-btn-waves" onclick="switchTab('waves')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] transition">Phishing Waves</button>
+          <button id="tab-btn-map" onclick="switchTab('map')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] transition">HK Map &amp; Clusters</button>
+          <button id="tab-btn-ioc" onclick="switchTab('ioc')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] transition">Defanged IOCs</button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section id="kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></section>
+
+    <!-- TAB 1: FLAGSHIP REAL-TIME URL / SMS THREAT SCORER -->
+    <section id="panel-scorer" class="space-y-4">
+      <div class="glass-card p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div>
+            <h2 id="scorer-title" class="text-base font-bold text-white">Real-Time Suspicious URL &amp; SMS Threat Scorer (Client-Side ML Engine)</h2>
+            <p id="scorer-sub" class="text-xs text-[var(--muted)] mt-0.5">
+              Executes exported LogisticRegression + TF-IDF + HK Bank Levenshtein/Jaro-Winkler typosquatting weights directly in your browser. Inputs are never fetched.
+            </p>
+          </div>
+          <span id="scorer-parity-badge" class="text-[11px] px-2.5 py-1 rounded-md bg-purple-500/15 text-purple-300 border border-purple-500/35 font-medium self-start">
+            22 Lexical/Typo + 120 TF-IDF Weights Loaded
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input
+            id="scorer-input"
+            type="text"
+            class="flex-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-mono"
+            placeholder="Paste suspicious URL or SMS (e.g., https://hsbc-hk-security-verify.top/ebanking/login)"
+            value="https://personal.hsbc-hk-ebanking-login.top/auth/verify"
+            onkeydown="if (event.key === 'Enter') runScorer();"
+          />
+          <button
+            id="scorer-run-btn"
+            onclick="runScorer()"
+            class="px-5 py-2.5 rounded-lg bg-[var(--primary)] hover:bg-sky-300 text-[var(--primary-fg)] font-bold text-sm transition shrink-0"
+          >
+            Analyze Threat
+          </button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div id="scorer-presets-label" class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-semibold">Quick Test Presets</div>
+          <div id="scorer-presets" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Scorer Output Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+          <!-- Risk Gauge Card -->
+          <div class="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between">
+              <span id="lbl-risk-score" class="text-xs font-semibold text-[var(--muted)]">ML Phishing Risk Score</span>
+              <span id="res-tier-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full risk-badge-critical">--</span>
+            </div>
+            <div class="flex items-baseline gap-2">
+              <span id="res-score-num" class="text-4xl font-extrabold text-white">--</span>
+              <span class="text-sm text-[var(--muted)]">/ 100</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+              <div id="res-score-bar" class="h-2.5 rounded-full bg-red-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="text-xs space-y-1 pt-1 border-t border-slate-800">
+              <div class="flex justify-between">
+                <span id="lbl-defanged" class="text-[var(--muted)]">Defanged IOC:</span>
+              </div>
+              <code id="res-defanged" class="ioc-code text-sky-300 block bg-slate-900/80 p-2 rounded border border-slate-800">--</code>
+            </div>
+          </div>
+
+          <!-- Impersonation & Attack Vector Card -->
+          <div class="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
+            <h3 id="lbl-impersonation-title" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Impersonation &amp; Attack Vector</h3>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+                <div id="lbl-target-bank" class="text-[var(--muted)]">Targeted HK Bank</div>
+                <div id="res-bank" class="font-bold text-white mt-0.5 text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+                <div id="lbl-pred-vector" class="text-[var(--muted)]">Predicted Attack Vector</div>
+                <div id="res-vector" class="font-bold text-sky-300 mt-0.5 text-sm">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+                <div id="lbl-official-domain" class="text-[var(--muted)]">Official Domain</div>
+                <div id="res-official-domain" class="font-mono text-emerald-300 mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+                <div id="lbl-typo-dist" class="text-[var(--muted)]">Edit Dist / Similarity</div>
+                <div id="res-typo-metrics" class="font-mono text-amber-300 mt-0.5">--</div>
+              </div>
+            </div>
+            <div id="res-official-status" class="text-xs px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[var(--muted)]">--</div>
+          </div>
+
+          <!-- Feature Attribution Red Flags -->
+          <div class="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 space-y-2.5">
+            <h3 id="lbl-redflags-title" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Top ML Feature Attributions</h3>
+            <div id="res-attributions" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dual-Head ML Benchmark Comparison -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="lbl-benchmark-title" class="text-sm font-semibold text-white">Dual-Head ML Benchmarks (LogisticRegression vs LightGBM)</h3>
+            <span id="lbl-benchmark-split" class="text-xs text-[var(--muted)]">Stratified 75/25 Split</span>
+          </div>
+          <div id="chart-benchmarks" class="w-full h-64"></div>
+        </div>
+        <div class="glass-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 id="lbl-featimp-title" class="text-sm font-semibold text-white">Top Lexical &amp; Typosquatting Signal Weights</h3>
+            <span id="lbl-featimp-sub" class="text-xs text-[var(--muted)]">Standardized Log-Odds</span>
+          </div>
+          <div id="chart-featimp" class="w-full h-64"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: COORDINATED PHISHING WAVES & BANK EXPOSURE -->
+    <section id="panel-waves" class="space-y-4 hidden">
+      <div class="glass-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="lbl-wave-title" class="text-sm font-bold text-white">HKMA Daily Alerts &amp; Rolling 30-Day Coordinated Phishing Waves</h2>
+            <p id="lbl-wave-sub" class="text-xs text-[var(--muted)]">DuckDB ANSI/PostgreSQL window functions: LAG() inter-alert gaps, rolling 30d counts, and 90-day z-score surge bands</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40" id="legend-wave-coord">Coordinated Wave (z ≥ 1.5)</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40" id="legend-wave-elev">Elevated (z ≥ 0.75)</span>
+          </div>
+        </div>
+        <div id="chart-waves" class="w-full h-80"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="lbl-bank-title" class="text-sm font-bold text-white">Targeted Hong Kong Banks &amp; Virtual Banks</h3>
+            <select id="bank-type-filter" onchange="renderBankChart()" class="text-xs rounded-md bg-[var(--surface)] border border-[var(--border)] px-2.5 py-1 text-white"></select>
+          </div>
+          <div id="chart-banks" class="w-full h-80"></div>
+        </div>
+
+        <div class="glass-card p-4 space-y-3">
+          <div>
+            <h3 id="lbl-hkpf-title" class="text-sm font-bold text-white">HKPF / CyberDefender Macro Deception &amp; Financial Loss (HK$M)</h3>
+            <p id="lbl-hkpf-sub" class="text-xs text-[var(--muted)]">Annual Hong Kong technology crime &amp; phishing financial loss trajectory</p>
+          </div>
+          <div id="chart-hkpf" class="w-full h-80"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ZERO-API-KEY HK THREAT MAP & CAMPAIGN CLUSTERS -->
+    <section id="panel-map" class="space-y-4 hidden">
+      <div class="glass-card p-4 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div>
+            <h2 id="lbl-map-title" class="text-sm font-bold text-white">Hong Kong Bank HQ Threat Exposure &amp; HKPF Regional Deception Map</h2>
+            <p id="lbl-map-sub" class="text-xs text-[var(--muted)]">Zero-API-Key HK Basemaps · Circle size = HKMA alerts · Color = risk tier &amp; 30d surge velocity</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span id="lbl-basemap" class="text-[var(--muted)]">Basemap:</span>
+            <button id="bm-osm" onclick="setBasemap('osm')" class="px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-fg)]">Dark OSM</button>
+            <button id="bm-hklands" onclick="setBasemap('hklands')" class="px-2.5 py-1 rounded-md font-semibold bg-[var(--surface)] text-slate-300 border border-[var(--border)]">HK Lands Dept Official</button>
+            <button id="bm-esri" onclick="setBasemap('esri')" class="px-2.5 py-1 rounded-md font-semibold bg-[var(--surface)] text-slate-300 border border-[var(--border)]">Esri Dark Gray</button>
+            <label class="inline-flex items-center gap-1.5 ml-2 text-slate-300 cursor-pointer">
+              <input id="chk-hkpf-layer" type="checkbox" checked onchange="renderMapMarkers()" class="accent-sky-400" />
+              <span id="lbl-hkpf-overlay">HKPF Regional Deception</span>
+            </label>
+          </div>
+        </div>
+        <div id="hk-threat-map" class="w-full h-[460px] rounded-lg border border-[var(--border)] dark-osm-tiles"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 glass-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 id="lbl-cluster-title" class="text-sm font-bold text-white">Emerging Phishing Campaign Clusters (TF-IDF + K-Means 2D SVD)</h3>
+              <p id="lbl-cluster-sub" class="text-xs text-[var(--muted)]">Auto-selected optimal k via silhouette score across bilingual URL tokens &amp; HKMA notices</p>
+            </div>
+            <span id="cluster-sil-badge" class="text-xs px-2.5 py-1 rounded-md bg-sky-500/15 text-sky-300 border border-sky-500/35">--</span>
+          </div>
+          <div id="chart-clusters" class="w-full h-80"></div>
+        </div>
+
+        <div class="glass-card p-4 space-y-3">
+          <h3 id="lbl-cluster-cards-title" class="text-sm font-bold text-white">Detected Campaign Profiles</h3>
+          <div id="cluster-cards" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DEFANGED IOC THREAT FEED -->
+    <section id="panel-ioc" class="space-y-4 hidden">
+      <div class="glass-card p-4 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div>
+            <h2 id="lbl-ioc-title" class="text-sm font-bold text-white">Defanged Indicators of Compromise (SOC Threat Feed)</h2>
+            <p id="lbl-ioc-safety" class="text-xs text-emerald-300 mt-0.5">
+              All fraudulent URLs are strictly defanged (hxxps:// and [.]) and non-clickable for reviewer &amp; SOC safety.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-export-csv" onclick="exportIOCs('csv')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition">Export CSV</button>
+            <button id="btn-export-json" onclick="exportIOCs('json')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 transition">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="ioc-search" type="text" oninput="renderIOCTable()" class="rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 text-xs text-white placeholder-slate-500" placeholder="Search bank, defanged domain, or keyword..." />
+          <select id="ioc-vector-filter" onchange="renderIOCTable()" class="rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 text-xs text-white"></select>
+          <select id="ioc-bank-filter" onchange="renderIOCTable()" class="rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 py-1.5 text-xs text-white"></select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted)]">
+                <th id="th-date" class="py-2.5 px-2">Date</th>
+                <th id="th-bank" class="py-2.5 px-2">Targeted Bank</th>
+                <th id="th-vector" class="py-2.5 px-2">Attack Vector</th>
+                <th id="th-cluster" class="py-2.5 px-2">Campaign Cluster</th>
+                <th id="th-ioc" class="py-2.5 px-2">Defanged Fraudulent URL / IOC</th>
+                <th id="th-pr" class="py-2.5 px-2">HKMA Notice</th>
+              </tr>
+            </thead>
+            <tbody id="ioc-tbody" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer id="ftr-text" class="text-center text-xs text-[var(--muted)] pt-3 border-t border-[var(--border)]">
+      Hong Kong Financial Scam &amp; Phishing Threat Intelligence Pipeline · Open Data: HKMA &amp; HKPF / CyberDefender · Defanged IOC Safe Mode
+    </footer>
+  </div>
+
+  <script>
+    let DATA = null;
+    const state = {
+      lang: localStorage.getItem("hk_scam_lang") || "en",
+      tab: "scorer",
+      basemap: "osm",
+      map: null,
+      tileLayers: {},
+      hkLabelLayer: null,
+      markerLayer: null,
+      hkpfLayer: null,
+    };
+
+    const I18N = {
+      en: {
+        title: "Hong Kong Financial Scam & Phishing Threat Intelligence Pipeline",
+        sub: "Real-Time URL/SMS Impersonation Classifier · Coordinated Phishing Wave Detection · Defanged SOC Threat Feed",
+        feeds: "HKMA Scam Alert API · HKPF / CyberDefender · DuckDB · Dual-Head ML",
+        sourceLive: "LIVE HKMA + HKPF",
+        sourceSnap: "SNAPSHOT FALLBACK",
+        tabScorer: "URL / SMS Scorer",
+        tabWaves: "Phishing Waves",
+        tabMap: "HK Map & Clusters",
+        tabIoc: "Defanged IOCs",
+        kpiTotal: "Total HKMA Alerts",
+        kpiTotalSub: "Fraud Scams + Advisories",
+        kpi30d: "Rolling 30d Alerts",
+        kpi30dSub: "DuckDB Window Metric",
+        kpiWaves: "Coordinated Waves",
+        kpiWavesSub: "Surge Episodes (z ≥ 1.5)",
+        kpiTopBank: "Top Targeted Bank",
+        kpiTopBankSub: "alerts recorded",
+        kpiAuc: "Classifier ROC-AUC",
+        kpiAucSub: "LR / LightGBM Benchmark",
+        scorerTitle: "Real-Time Suspicious URL & SMS Threat Scorer (Client-Side ML Engine)",
+        scorerSub: "Executes exported LogisticRegression + TF-IDF + HK Bank Levenshtein/Jaro-Winkler typosquatting weights directly in your browser. Inputs are never fetched.",
+        scorerPlaceholder: "Paste suspicious URL or SMS (e.g., https://hsbc-hk-security-verify.top/ebanking/login)",
+        scorerBtn: "Analyze Threat",
+        scorerPresets: "Quick Test Presets",
+        lblRiskScore: "ML Phishing Risk Score",
+        lblDefanged: "Defanged IOC (Non-Clickable):",
+        lblImpTitle: "Impersonation & Attack Vector",
+        lblTargetBank: "Targeted HK Bank",
+        lblPredVector: "Predicted Attack Vector",
+        lblOfficialDom: "Official Domain",
+        lblTypoDist: "Edit Dist / Similarity",
+        lblRedFlags: "Top ML Feature Attributions",
+        lblBenchTitle: "Dual-Head ML Benchmarks (LogisticRegression vs LightGBM)",
+        lblBenchSplit: "Stratified 75/25 Split",
+        lblFeatTitle: "Top Lexical & Typosquatting Signal Weights",
+        lblFeatSub: "Standardized Log-Odds",
+        lblWaveTitle: "HKMA Daily Alerts & Rolling 30-Day Coordinated Phishing Waves",
+        lblWaveSub: "DuckDB ANSI/PostgreSQL window functions: LAG() inter-alert gaps, rolling 30d counts, and 90-day z-score surge bands",
+        legendCoord: "Coordinated Wave (z ≥ 1.5)",
+        legendElev: "Elevated (z ≥ 0.75)",
+        lblBankTitle: "Targeted Hong Kong Banks & Virtual Banks",
+        lblHkpfTitle: "HKPF / CyberDefender Macro Deception & Financial Loss (HK$M)",
+        lblHkpfSub: "Annual Hong Kong technology crime & phishing financial loss trajectory",
+        lblMapTitle: "Hong Kong Bank HQ Threat Exposure & HKPF Regional Deception Map",
+        lblMapSub: "Zero-API-Key HK Basemaps · Circle size = HKMA alerts · Color = risk tier & 30d surge velocity",
+        lblBasemap: "Basemap:",
+        bmOsm: "Dark OSM",
+        bmHkLands: "HK Lands Dept Official",
+        bmEsri: "Esri Dark Gray",
+        lblHkpfOverlay: "HKPF Regional Deception",
+        lblClusterTitle: "Emerging Phishing Campaign Clusters (TF-IDF + K-Means 2D SVD)",
+        lblClusterSub: "Auto-selected optimal k via silhouette score across bilingual URL tokens & HKMA notices",
+        lblClusterCards: "Detected Campaign Profiles",
+        lblIocTitle: "Defanged Indicators of Compromise (SOC Threat Feed)",
+        lblIocSafety: "All fraudulent URLs are strictly defanged (hxxps:// and [.]) and non-clickable for reviewer & SOC safety.",
+        btnCsv: "Export CSV",
+        btnJson: "Export JSON",
+        iocSearchPh: "Search bank, defanged domain, or keyword...",
+        allVectors: "All Attack Vectors",
+        allBanks: "All Institutions",
+        allTypes: "All Institution Types",
+        typeRetail: "Retail Banks",
+        typeVirtual: "Virtual Banks",
+        typeSvf: "SVF / Payment",
+        typeReg: "Regulator / FPS",
+        thDate: "Date",
+        thBank: "Targeted Bank",
+        thVector: "Attack Vector",
+        thCluster: "Campaign Cluster",
+        thIoc: "Defanged Fraudulent URL / IOC",
+        thPr: "HKMA Notice",
+        prLink: "Press Release",
+        tierCritical: "CRITICAL RISK",
+        tierHigh: "HIGH RISK",
+        tierMedium: "MEDIUM RISK",
+        tierLow: "LOW RISK / BENIGN",
+        exactOfficialMsg: "Verified match to an official HKMA-licensed institution domain.",
+        homoglyphMsg: "Homoglyph / leetspeak spoofing detected targeting an official HK bank domain!",
+        typosquatMsg: "Domain does not match the official HK bank domain — treat as high-risk impersonation.",
+        ftr: "Hong Kong Financial Scam & Phishing Threat Intelligence Pipeline · Open Data: HKMA & HKPF / CyberDefender · Defanged IOC Safe Mode",
+      },
+      zh_HK: {
+        title: "香港金融詐騙及釣魚威脅情報引擎",
+        sub: "即時網址／短訊偽冒分類器 · 協同釣魚浪潮監測 · 已去毒 SOC 威脅情報庫",
+        feeds: "金管局騙案通知 API · 警務處／守網者統計 · DuckDB · 雙頭機器學習",
+        sourceLive: "即時金管局 + 警務處數據",
+        sourceSnap: "本地快照後備模式",
+        tabScorer: "網址／短訊評分器",
+        tabWaves: "釣魚浪潮雷達",
+        tabMap: "香港地圖與群組",
+        tabIoc: "去毒 IOC 情報庫",
+        kpiTotal: "金管局累計警報",
+        kpiTotalSub: "欺詐網站及公眾警示",
+        kpi30d: "滾動30日警報數",
+        kpi30dSub: "DuckDB 視窗指標",
+        kpiWaves: "協同釣魚浪潮",
+        kpiWavesSub: "爆發期數 (z ≥ 1.5)",
+        kpiTopBank: "最高風險目標銀行",
+        kpiTopBankSub: "宗累計警報",
+        kpiAuc: "分類器 ROC-AUC",
+        kpiAucSub: "LR / LightGBM 基準",
+        scorerTitle: "即時可疑網址及釣魚短訊威脅評分器（瀏覽器端 ML 推理）",
+        scorerSub: "直接在瀏覽器執行已匯出之羅吉斯回歸 + TF-IDF + 香港銀行仿冒域名距離模型權重，絕不連線外部可疑網址。",
+        scorerPlaceholder: "貼上可疑網址或釣魚短訊（例如：https://hsbc-hk-security-verify.top/ebanking/login）",
+        scorerBtn: "即時分析威脅",
+        scorerPresets: "快速測試範例",
+        lblRiskScore: "機器學習釣魚風險評分",
+        lblDefanged: "去毒威脅指標（不可點擊）：",
+        lblImpTitle: "偽冒目標及攻擊途徑預測",
+        lblTargetBank: "受偽冒香港金融機構",
+        lblPredVector: "預測攻擊途徑",
+        lblOfficialDom: "官方核實域名",
+        lblTypoDist: "編輯距離／相似度",
+        lblRedFlags: "主要特徵貢獻及高危警訊",
+        lblBenchTitle: "雙頭機器學習模型基準（羅吉斯回歸 vs LightGBM）",
+        lblBenchSplit: "分層 75/25 測試集",
+        lblFeatTitle: "詞彙及仿冒域名核心特徵權重",
+        lblFeatSub: "標準化對數勝算比",
+        lblWaveTitle: "金管局每日警報及滾動30日協同釣魚浪潮",
+        lblWaveSub: "DuckDB ANSI／PostgreSQL 視窗函數：LAG() 間隔日數、滾動30日累計及90日 Z 分數爆發標記",
+        legendCoord: "協同浪潮 (z ≥ 1.5)",
+        legendElev: "風險升溫 (z ≥ 0.75)",
+        lblBankTitle: "受針對香港傳統銀行及虛擬銀行曝險排名",
+        lblHkpfTitle: "香港警務處／守網者宏觀騙案及損失金額（百萬港元）",
+        lblHkpfSub: "香港年度科技罪案及釣魚騙案財務損失趨勢",
+        lblMapTitle: "香港銀行總部威脅曝險及警務處分區騙案地圖",
+        lblMapSub: "免 API 金鑰香港底圖 · 氣泡大小＝金管局警報數 · 顏色＝風險級別及30日升幅速率",
+        lblBasemap: "地圖底圖：",
+        bmOsm: "深色 OSM",
+        bmHkLands: "香港地政總署官方底圖",
+        bmEsri: "Esri 深灰底圖",
+        lblHkpfOverlay: "警務處分區騙案圖層",
+        lblClusterTitle: "新興釣魚詐騙活動群組（TF-IDF + K-Means 二維投影）",
+        lblClusterSub: "透過輪廓係數自動挑選最佳群組數 k，聚類雙語網址詞彙及金管局公告",
+        lblClusterCards: "偵測到的詐騙活動特徵",
+        lblIocTitle: "已去毒威脅指標 (Defanged IOC) SOC 情報庫",
+        lblIocSafety: "所有惡意網址均已自動去毒（hxxps:// 及 [.]）且不可點擊，確保安全。",
+        btnCsv: "匯出 CSV",
+        btnJson: "匯出 JSON",
+        iocSearchPh: "搜尋銀行、去毒域名或關鍵字...",
+        allVectors: "全部攻擊途徑",
+        allBanks: "全部金融機構",
+        allTypes: "全部機構類別",
+        typeRetail: "傳統零售銀行",
+        typeVirtual: "虛擬銀行",
+        typeSvf: "儲值支付工具 (SVF)",
+        typeReg: "監管機構／轉數快",
+        thDate: "日期",
+        thBank: "目標金融機構",
+        thVector: "攻擊途徑",
+        thCluster: "活動群組",
+        thIoc: "去毒惡意網址／IOC",
+        thPr: "金管局公告",
+        prLink: "新聞稿",
+        tierCritical: "極高危",
+        tierHigh: "高危",
+        tierMedium: "中危",
+        tierLow: "低危／疑似官方",
+        exactOfficialMsg: "已核實為金管局持牌香港金融機構之官方域名。",
+        homoglyphMsg: "偵測到形近字／數字替換仿冒手法，高度疑似針對香港銀行之釣魚攻擊！",
+        typosquatMsg: "此域名與該銀行官方域名不符，極可能屬高危偽冒網站。",
+        ftr: "香港金融詐騙及釣魚威脅情報引擎 · 開放數據：香港金融管理局及香港警務處／守網者 · 已去毒安全模式",
+      },
+    };
+
+    const PRESETS = [
+      {
+        en: "HSBC Typosquat Login",
+        zh: "偽冒滙豐登入頁",
+        val: "https://personal.hsbc-hk-ebanking-login.top/auth/verify",
+        danger: true,
+      },
+      {
+        en: "ZA Bank SMS Points Lure",
+        zh: "眾安銀行積分到期短訊",
+        val: "[ZA Bank] 您的積分即將到期，請立即點擊核實戶口 https://z4bank-reward-points-hk.xyz/sms/redeem?id=8812",
+        danger: true,
+      },
+      {
+        en: "BOC HK Homoglyph Alert",
+        zh: "中銀香港形近字電郵",
+        val: "https://security-check.b0chk-ebank-alert.vip/account/unlock?ref=4029",
+        danger: true,
+      },
+      {
+        en: "Official HSBC HK",
+        zh: "官方滙豐香港網站",
+        val: "https://www.hsbc.com.hk/personal/",
+        danger: false,
+      },
+      {
+        en: "Official Mox Bank",
+        zh: "官方 Mox 銀行網站",
+        val: "https://mox.com/en/security/",
+        danger: false,
+      },
+      {
+        en: "Official HKMA Portal",
+        zh: "官方金管局網站",
+        val: "https://www.hkma.gov.hk/eng/smart-consumers/beware-of-fraudsters/",
+        danger: false,
+      },
+    ];
+
+    const FEATURE_LABELS = {
+      url_len: ["URL Length", "網址長度"],
+      host_len: ["Host Length", "主機名稱長度"],
+      path_len: ["Path Length", "路徑長度"],
+      subdomain_depth: ["Subdomain Depth", "子域名層數"],
+      digit_ratio: ["Host Digit Ratio", "域名數字比例"],
+      hyphen_count: ["Hyphen Count", "連字號數量"],
+      special_char_count: ["Special Chars", "特殊符號數"],
+      shannon_entropy: ["Domain Entropy", "域名隨機熵值"],
+      has_ip_host: ["Raw IP Host", "純 IP 位址主機"],
+      has_punycode: ["Punycode (xn--)", "Punycode 編碼"],
+      has_at_symbol: ["@ Symbol Trick", "@ 符號重定向"],
+      is_https: ["HTTPS Scheme", "HTTPS 協定"],
+      suspicious_tld_score: ["High-Risk TLD", "高危頂級域名"],
+      is_hk_trusted_tld: ["Trusted .hk TLD", "香港可信後綴 (.hk)"],
+      brand_in_subdomain: ["Brand in Subdomain", "子域名含銀行品牌"],
+      brand_in_path: ["Brand in Path", "路徑含銀行品牌"],
+      en_urgency_keyword_count: ["EN Urgency Lures", "英文緊急誘餌詞"],
+      zh_urgency_keyword_count: ["ZH Urgency Lures", "中文緊急誘餌詞"],
+      min_edit_distance: ["Typosquat Edit Dist", "仿冒編輯距離"],
+      max_typosquat_similarity: ["Bank Brand Similarity", "銀行域名相似度"],
+      is_exact_official_domain: ["Exact Official Domain", "完全符合官方域名"],
+      has_homoglyph_swap: ["Homoglyph Spoofing", "形近字／數字偽裝"],
+    };
+
+    const SUSPICIOUS_TLDS = {
+      top: 1.0, xyz: 1.0, icu: 1.0, vip: 1.0, buzz: 1.0, click: 1.0,
+      tk: 1.0, ml: 1.0, ga: 1.0, cf: 1.0, cc: 0.9, club: 0.85,
+      shop: 0.85, site: 0.8, online: 0.8, info: 0.75, cn: 0.7,
+      live: 0.7, pw: 0.95, work: 0.8,
+    };
+    const TRUSTED_HK_SUFFIXES = [".com.hk", ".gov.hk", ".org.hk", ".edu.hk", ".hk", ".bank"];
+    const EN_URGENCY = [
+      "verify", "suspend", "suspended", "urgent", "login", "signin", "ebanking",
+      "ebank", "security", "unlock", "otp", "reward", "points", "redeem",
+      "expire", "expiring", "alert", "confirm", "account", "update", "claim",
+      "callback", "apk", "auth", "frozen",
+    ];
+    const ZH_URGENCY = [
+      "驗證", "凍結", "緊急", "登入", "網上理財", "保安", "積分", "到期",
+      "戶口", "退款", "領取", "停用", "異常", "點擊", "短訊", "密碼", "升級", "核實",
+    ];
+    const HOMOGLYPHS = [["0", "o"], ["1", "l"], ["3", "e"], ["4", "a"], ["5", "s"], ["8", "b"], ["rn", "m"], ["vv", "w"]];
+
+    function t(k) {
+      return (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k;
+    }
+
+    function defangUrl(url) {
+      let c = (url || "").trim().replace(/[<>'"]/g, "");
+      if (!c) return "";
+      c = c.replace(/^https:\/\//i, "hxxps://").replace(/^http:\/\//i, "hxxp://");
+      if (c.includes("://")) {
+        const [scheme, rest] = c.split("://", 2);
+        const slashIdx = rest.indexOf("/");
+        if (slashIdx >= 0) {
+          return `${scheme}://${rest.slice(0, slashIdx).replaceAll(".", "[.]")}${rest.slice(slashIdx)}`;
+        }
+        return `${scheme}://${rest.replaceAll(".", "[.]")}`;
+      }
+      return c.replaceAll(".", "[.]");
+    }
+
+    function refangUrl(text) {
+      return (text || "").trim()
+        .replace(/^hxxps:\/\//i, "https://")
+        .replace(/^hxxp:\/\//i, "http://")
+        .replaceAll("[.]", ".");
+    }
+
+    function extractFirstUrl(text) {
+      const c = refangUrl(text);
+      if (!c) return "";
+      const m = c.match(/(?:https?):\/\/[^\s<>"'()]+/i);
+      if (m) return m[0].replace(/[.,;:!?)]+$/, "");
+      if (!c.includes(" ") && c.includes(".")) return c.includes("://") ? c : `https://${c}`;
+      const dm = c.match(/\b([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9-]{2,})+)\b/i);
+      return dm ? `https://${dm[1]}` : "";
+    }
+
+    function splitDomainParts(host) {
+      const clean = (host || "").toLowerCase().split(":")[0].replace(/^\.+|\.+$/g, "");
+      if (!clean) return ["", "", ""];
+      const parts = clean.split(".");
+      if (parts.length <= 1) return ["", clean, ""];
+      if (parts.length >= 3 && parts[parts.length - 1] === "hk" && ["com", "gov", "org", "edu", "net", "idv"].includes(parts[parts.length - 2])) {
+        const tld = `${parts[parts.length - 2]}.${parts[parts.length - 1]}`;
+        const reg = `${parts[parts.length - 3]}.${tld}`;
+        const sub = parts.slice(0, -3).join(".");
+        return [sub, reg, tld];
+      }
+      return [parts.slice(0, -2).join("."), `${parts[parts.length - 2]}.${parts[parts.length - 1]}`, parts[parts.length - 1]];
+    }
+
+    function shannonEntropy(s) {
+      if (!s) return 0;
+      const counts = {};
+      for (const ch of s) counts[ch] = (counts[ch] || 0) + 1;
+      let ent = 0;
+      for (const k in counts) {
+        const p = counts[k] / s.length;
+        ent -= p * Math.log2(p);
+      }
+      return Math.round(ent * 10000) / 10000;
+    }
+
+    function normalizeHomoglyphs(s) {
+      let out = (s || "").toLowerCase();
+      for (const [src, dst] of HOMOGLYPHS) out = out.replaceAll(src, dst);
+      return out;
+    }
+
+    function levenshtein(a, b) {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+      for (let i = 1; i <= a.length; i++) {
+        const curr = [i];
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          curr.push(Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost));
+        }
+        prev = curr;
+      }
+      return prev[b.length];
+    }
+
+    function jaroWinkler(s1, s2, pw = 0.1) {
+      if (s1 === s2) return 1.0;
+      const l1 = s1.length, l2 = s2.length;
+      if (!l1 || !l2) return 0.0;
+      const md = Math.max(0, Math.floor(Math.max(l1, l2) / 2) - 1);
+      const m1 = new Array(l1).fill(false), m2 = new Array(l2).fill(false);
+      let matches = 0;
+      for (let i = 0; i < l1; i++) {
+        const st = Math.max(0, i - md), en = Math.min(i + md + 1, l2);
+        for (let j = st; j < en; j++) {
+          if (!m2[j] && s1[i] === s2[j]) { m1[i] = true; m2[j] = true; matches++; break; }
+        }
+      }
+      if (!matches) return 0.0;
+      let tr = 0, k = 0;
+      for (let i = 0; i < l1; i++) {
+        if (!m1[i]) continue;
+        while (!m2[k]) k++;
+        if (s1[i] !== s2[k]) tr++;
+        k++;
+      }
+      const jaro = (matches / l1 + matches / l2 + (matches - tr / 2) / matches) / 3.0;
+      let prefix = 0;
+      for (let i = 0; i < Math.min(4, l1, l2); i++) {
+        if (s1[i] === s2[i]) prefix++; else break;
+      }
+      return Math.round((jaro + prefix * pw * (1 - jaro)) * 10000) / 10000;
+    }
+
+    function tokenize(text) {
+      const m = refangUrl(text).toLowerCase().match(/[a-zA-Z0-9\u4e00-\u9fff]{2,}/g);
+      return m || [];
+    }
+
+    function tfidfVec(text, vocab, idf) {
+      const toks = tokenize(text);
+      const counts = {};
+      for (const tok of toks) {
+        if (Object.prototype.hasOwnProperty.call(vocab, tok)) {
+          const idx = vocab[tok];
+          counts[idx] = (counts[idx] || 0) + 1;
+        }
+      }
+      const vec = new Array(idf.length).fill(0);
+      let normSq = 0;
+      for (const idxStr in counts) {
+        const idx = Number(idxStr);
+        const val = counts[idx] * idf[idx];
+        vec[idx] = val;
+        normSq += val * val;
+      }
+      if (normSq > 0) {
+        const inv = 1 / Math.sqrt(normSq);
+        for (const idxStr in counts) vec[Number(idxStr)] *= inv;
+      }
+      return vec;
+    }
+
+    function scoreInputML(rawInput) {
+      const model = DATA.model;
+      const banks = model.banks || [];
+      const refanged = refangUrl(rawInput);
+      const extracted = extractFirstUrl(refanged);
+      const loweredFull = refanged.toLowerCase();
+
+      let host = "", pathQuery = "", isHttps = 0;
+      if (extracted) {
+        try {
+          const u = new URL(extracted.includes("://") ? extracted : `https://${extracted}`);
+          host = (u.hostname || "").toLowerCase();
+          pathQuery = (u.pathname || "") + (u.search || "");
+          isHttps = u.protocol === "https:" ? 1 : 0;
+        } catch (_) {}
+      }
+
+      const [sub, reg, tld] = splitDomainParts(host);
+      const subDepth = sub ? sub.split(".").filter(Boolean).length : 0;
+      const targetStr = extracted || refanged;
+      const digits = (host.match(/\d/g) || []).length;
+      const specialCount = (targetStr.match(/[@?=&%_~]/g) || []).length;
+      const lastTld = tld ? tld.split(".").pop() : "";
+
+      const brandToks = new Set();
+      for (const b of banks) {
+        brandToks.add(b.bank_id);
+        for (const a of (b.aliases || [])) {
+          const comp = a.replaceAll(" ", "");
+          if (comp.length >= 3 && /^[\x00-\x7F]+$/.test(comp)) brandToks.add(comp);
+        }
+      }
+      let brandInSub = 0, brandInPath = 0;
+      for (const bt of brandToks) {
+        if (sub.includes(bt)) brandInSub = 1;
+        if (pathQuery.toLowerCase().includes(bt)) brandInPath = 1;
+      }
+
+      // Typosquatting comparison
+      const hostStem = reg ? reg.split(".")[0] : host;
+      const normHost = normalizeHomoglyphs(host);
+      const normStem = normalizeHomoglyphs(hostStem);
+      let bestBank = null, bestDom = "", bestDist = 99, bestSim = 0, exactMatch = false, homoHit = false;
+
+      outer:
+      for (const b of banks) {
+        for (const off of (b.official_domains || [])) {
+          const offL = off.toLowerCase();
+          if (host && (host === offL || host.endsWith("." + offL))) {
+            bestBank = b; bestDom = offL; bestDist = 0; bestSim = 1.0; exactMatch = true; homoHit = false;
+            break outer;
+          }
+          if (!host) continue;
+          const [, offReg] = splitDomainParts(offL);
+          const offStem = offReg ? offReg.split(".")[0] : offL;
+          const dFull = levenshtein(reg || host, offReg || offL);
+          const dStem = levenshtein(hostStem, offStem);
+          const dNorm = levenshtein(normStem, offStem);
+          let effSim = Math.max(
+            jaroWinkler(reg || host, offReg || offL),
+            jaroWinkler(hostStem, offStem),
+            jaroWinkler(normStem, offStem)
+          );
+          const aliasHit = (b.aliases || []).some(a => {
+            const c = a.replaceAll(" ", "");
+            return c.length >= 3 && /^[\x00-\x7F]+$/.test(c) && (host.includes(c) || normHost.includes(c));
+          });
+          if (aliasHit) effSim = Math.max(effSim, 0.92);
+          const effDist = Math.min(dFull, dStem, dNorm);
+          const usedHomo = normHost !== host && (
+            dNorm < dStem || (b.aliases || []).some(a => {
+              const c = a.replaceAll(" ", "");
+              return c.length >= 3 && /^[\x00-\x7F]+$/.test(c) && normHost.includes(c) && !host.includes(c);
+            })
+          );
+          if (effSim > bestSim || (effSim === bestSim && effDist < bestDist)) {
+            bestSim = effSim; bestDist = effDist; bestBank = b; bestDom = offL; homoHit = usedHomo;
+          }
+        }
+      }
+      if (!bestBank || bestSim < 0.65) {
+        for (const b of banks) {
+          if ((b.aliases || []).some(a => a && loweredFull.includes(a))) {
+            bestBank = b; bestDom = (b.official_domains || [""])[0]; bestSim = Math.max(bestSim, 0.78); bestDist = Math.min(bestDist, 4);
+            break;
+          }
+        }
+      }
+
+      const featMap = {
+        url_len: targetStr.length,
+        host_len: host.length,
+        path_len: pathQuery.length,
+        subdomain_depth: subDepth,
+        digit_ratio: Math.round((digits / Math.max(host.length, 1)) * 10000) / 10000,
+        hyphen_count: (host.match(/-/g) || []).length,
+        special_char_count: specialCount,
+        shannon_entropy: shannonEntropy(host || targetStr),
+        has_ip_host: /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) ? 1 : 0,
+        has_punycode: host.includes("xn--") ? 1 : 0,
+        has_at_symbol: targetStr.includes("@") ? 1 : 0,
+        is_https: isHttps,
+        suspicious_tld_score: SUSPICIOUS_TLDS[lastTld] || 0,
+        is_hk_trusted_tld: TRUSTED_HK_SUFFIXES.some(s => host.endsWith(s)) ? 1 : 0,
+        brand_in_subdomain: brandInSub,
+        brand_in_path: brandInPath,
+        en_urgency_keyword_count: EN_URGENCY.filter(k => loweredFull.includes(k)).length,
+        zh_urgency_keyword_count: ZH_URGENCY.filter(k => refanged.includes(k)).length,
+        min_edit_distance: bestBank ? Math.min(bestDist, 20) : 12,
+        max_typosquat_similarity: bestBank ? Math.round(bestSim * 10000) / 10000 : 0,
+        is_exact_official_domain: exactMatch ? 1 : 0,
+        has_homoglyph_swap: homoHit ? 1 : 0,
+      };
+
+      const numVec = model.numeric_features.map(f => featMap[f] || 0);
+      const stdNum = numVec.map((v, i) => (v - model.scaler_mean[i]) / (model.scaler_scale[i] || 1));
+      const binLr = model.binary_lr;
+      const tv = tfidfVec(rawInput, binLr.vocab, binLr.idf);
+
+      let logit = binLr.intercept;
+      const attrs = [];
+      for (let i = 0; i < numVec.length; i++) {
+        const contrib = stdNum[i] * binLr.coef_numeric[i];
+        logit += contrib;
+        attrs.push({ feature: model.numeric_features[i], raw: numVec[i], contrib });
+      }
+      for (let i = 0; i < tv.length; i++) logit += tv[i] * binLr.coef_tfidf[i];
+
+      const clamped = Math.max(-30, Math.min(30, logit));
+      const prob = 1 / (1 + Math.exp(-clamped));
+      const score = Math.round(prob * 10000) / 100;
+      const tier = score >= 80 ? "critical" : score >= 55 ? "high" : score >= 30 ? "medium" : "low";
+
+      // Head 2: Attack vector softmax
+      const vecLr = model.vector_lr;
+      const vTv = tfidfVec(rawInput, vecLr.vocab, vecLr.idf);
+      const logitsV = vecLr.classes.map((_, ci) => {
+        let s = vecLr.intercept[ci];
+        const row = vecLr.coef[ci];
+        for (let j = 0; j < vTv.length; j++) s += vTv[j] * row[j];
+        return s;
+      });
+      const maxL = Math.max(...logitsV);
+      const exps = logitsV.map(x => Math.exp(x - maxL));
+      const sumE = exps.reduce((a, b) => a + b, 0) || 1;
+      let bestIdx = 0;
+      exps.forEach((e, idx) => { if (e > exps[bestIdx]) bestIdx = idx; });
+      const predVecCode = vecLr.classes[bestIdx] || "fraudulent_website";
+      const predVecLabels = (model.scam_types && model.scam_types[predVecCode]) || { en: "Fraudulent Website", zh: "欺詐網站" };
+
+      attrs.sort((a, b) => Math.abs(b.contrib) - Math.abs(a.contrib));
+      return {
+        defanged: rawInput.includes("://") ? defangUrl(rawInput) : rawInput.replace(/https?:\/\/[^\s]+/gi, m => defangUrl(m)),
+        score,
+        tier,
+        bank: bestBank || { bank_id: "other", name_en: "Other HK Institution", name_zh: "其他香港金融機構" },
+        officialDomain: bestDom || "—",
+        editDist: bestBank ? Math.min(bestDist, 20) : 12,
+        sim: bestBank ? bestSim : 0,
+        exactOfficial: exactMatch,
+        homoglyph: homoHit,
+        predVecCode,
+        predVecLabels,
+        vecConf: Math.round((exps[bestIdx] / sumE) * 100),
+        topAttrs: attrs.slice(0, 6),
+      };
+    }
+
+    function runScorer() {
+      if (!DATA) return;
+      const input = document.getElementById("scorer-input").value.trim();
+      if (!input) return;
+      const r = scoreInputML(input);
+      const isZh = state.lang === "zh_HK";
+
+      document.getElementById("res-score-num").textContent = r.score.toFixed(1);
+      const badge = document.getElementById("res-tier-badge");
+      badge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full risk-badge-${r.tier}`;
+      const tierMap = { critical: t("tierCritical"), high: t("tierHigh"), medium: t("tierMedium"), low: t("tierLow") };
+      badge.textContent = tierMap[r.tier];
+
+      const bar = document.getElementById("res-score-bar");
+      bar.style.width = `${Math.min(100, Math.max(2, r.score))}%`;
+      bar.className = "h-2.5 rounded-full transition-all duration-300 " + (
+        r.tier === "critical" ? "bg-red-500" : r.tier === "high" ? "bg-amber-400" : r.tier === "medium" ? "bg-sky-400" : "bg-emerald-400"
+      );
+
+      document.getElementById("res-defanged").textContent = r.defanged;
+      document.getElementById("res-bank").textContent = isZh ? r.bank.name_zh : r.bank.name_en;
+      document.getElementById("res-vector").textContent = `${isZh ? r.predVecLabels.zh : r.predVecLabels.en} (${r.vecConf}%)`;
+      document.getElementById("res-official-domain").textContent = r.officialDomain;
+      document.getElementById("res-typo-metrics").textContent = `d=${r.editDist} · ${(r.sim * 100).toFixed(0)}%`;
+
+      const statusEl = document.getElementById("res-official-status");
+      if (r.exactOfficial) {
+        statusEl.textContent = "✓ " + t("exactOfficialMsg");
+        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300";
+      } else if (r.homoglyph) {
+        statusEl.textContent = "⚠ " + t("homoglyphMsg");
+        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300";
+      } else {
+        statusEl.textContent = "⚠ " + t("typosquatMsg");
+        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200";
+      }
+
+      const attrBox = document.getElementById("res-attributions");
+      attrBox.innerHTML = r.topAttrs.map(a => {
+        const lbl = FEATURE_LABELS[a.feature] ? FEATURE_LABELS[a.feature][isZh ? 1 : 0] : a.feature;
+        const pos = a.contrib >= 0;
+        const pct = Math.min(100, Math.round(Math.abs(a.contrib) * 28));
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <span class="text-slate-200">${lbl} <span class="text-slate-500">(${a.raw})</span></span>
+              <span class="font-mono font-semibold ${pos ? "text-red-400" : "text-emerald-400"}">${pos ? "+" : ""}${a.contrib.toFixed(2)}</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+              <div class="${pos ? "bg-red-500" : "bg-emerald-500"} h-1.5 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    function renderPresets() {
+      const isZh = state.lang === "zh_HK";
+      document.getElementById("scorer-presets").innerHTML = PRESETS.map((p, idx) => `
+        <button onclick="applyPreset(${idx})" class="px-2.5 py-1 rounded-md text-xs border transition ${
+          p.danger
+            ? "bg-red-500/10 text-red-200 border-red-500/30 hover:bg-red-500/20"
+            : "bg-emerald-500/10 text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20"
+        }">${isZh ? p.zh : p.en}</button>
+      `).join("");
+    }
+
+    function applyPreset(idx) {
+      document.getElementById("scorer-input").value = PRESETS[idx].val;
+      runScorer();
+    }
+
+    function renderKPIs() {
+      const k = DATA.kpis;
+      const isZh = state.lang === "zh_HK";
+      const cards = [
+        { label: t("kpiTotal"), val: k.total_alerts.toLocaleString(), sub: t("kpiTotalSub"), accent: "text-sky-400" },
+        { label: t("kpi30d"), val: k.rolling_30d_alerts.toLocaleString(), sub: `z = ${k.latest_wave_z_score.toFixed(2)} · ${t("kpi30dSub")}`, accent: "text-amber-400" },
+        { label: t("kpiWaves"), val: k.coordinated_waves_count, sub: t("kpiWavesSub"), accent: "text-red-400" },
+        { label: t("kpiTopBank"), val: isZh ? k.top_bank_zh : k.top_bank_en, sub: `${k.top_bank_alerts} ${t("kpiTopBankSub")}`, accent: "text-purple-400", small: true },
+        { label: t("kpiAuc"), val: `${(k.lr_roc_auc * 100).toFixed(1)}%`, sub: `LGBM ${(k.lgbm_roc_auc * 100).toFixed(1)}% · ${t("kpiAucSub")}`, accent: "text-emerald-400" },
+      ];
+      document.getElementById("kpi-grid").innerHTML = cards.map(c => `
+        <div class="glass-card p-3.5">
+          <div class="text-[11px] font-semibold text-[var(--muted)]">${c.label}</div>
+          <div class="${c.small ? "text-base" : "text-2xl"} font-extrabold ${c.accent} mt-1 truncate">${c.val}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5 truncate">${c.sub}</div>
+        </div>
+      `).join("");
+    }
+
+    const PLOTLY_LAYOUT_BASE = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(14,22,40,0.5)",
+      font: { color: "#cbd5e1", size: 11 },
+      margin: { t: 18, r: 18, b: 40, l: 48 },
+      xaxis: { gridcolor: "#1e2d4a", zerolinecolor: "#334155" },
+      yaxis: { gridcolor: "#1e2d4a", zerolinecolor: "#334155" },
+      legend: { orientation: "h", y: -0.22, x: 0 },
+    };
+
+    function renderBenchmarkCharts() {
+      const bm = DATA.model.benchmarks;
+      const metrics = ["roc_auc", "pr_auc", "f1", "precision", "recall"];
+      const labels = ["ROC-AUC", "PR-AUC", "F1", "Precision", "Recall"];
+      Plotly.newPlot("chart-benchmarks", [
+        {
+          name: state.lang === "zh_HK" ? "羅吉斯回歸 (瀏覽器同步)" : "LogisticRegression (Browser)",
+          x: labels,
+          y: metrics.map(m => bm.logistic_regression[m]),
+          type: "bar",
+          marker: { color: "#38bdf8" },
+        },
+        {
+          name: "LightGBM",
+          x: labels,
+          y: metrics.map(m => bm.lightgbm[m]),
+          type: "bar",
+          marker: { color: "#a855f7" },
+        },
+      ], {
+        ...PLOTLY_LAYOUT_BASE,
+        barmode: "group",
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, range: [0, 1.05] },
+      }, { responsive: true, displayModeBar: false });
+
+      const topF = (DATA.model.feature_importance || []).slice(0, 10).reverse();
+      const isZh = state.lang === "zh_HK";
+      Plotly.newPlot("chart-featimp", [{
+        type: "bar",
+        orientation: "h",
+        y: topF.map(f => FEATURE_LABELS[f.feature] ? FEATURE_LABELS[f.feature][isZh ? 1 : 0] : f.feature),
+        x: topF.map(f => f.weight),
+        marker: { color: topF.map(f => f.weight >= 0 ? "#ef4444" : "#10b981") },
+      }], {
+        ...PLOTLY_LAYOUT_BASE,
+        margin: { t: 14, r: 18, b: 36, l: 145 },
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    function renderWaveCharts() {
+      const isZh = state.lang === "zh_HK";
+      const waves = DATA.waves || [];
+      const dates = waves.map(w => w.alert_date);
+      const daily = waves.map(w => w.daily_alert_count);
+      const r30 = waves.map(w => w.rolling_30d_alerts);
+      const wavePts = waves.filter(w => w.wave_status === "coordinated_wave");
+
+      Plotly.newPlot("chart-waves", [
+        {
+          name: isZh ? "每日金管局警報數" : "Daily HKMA Alerts",
+          x: dates,
+          y: daily,
+          type: "bar",
+          marker: { color: "rgba(56, 189, 248, 0.45)" },
+          yaxis: "y2",
+        },
+        {
+          name: isZh ? "滾動 30 日累計警報" : "Rolling 30d Alert Count",
+          x: dates,
+          y: r30,
+          type: "scatter",
+          mode: "lines",
+          line: { color: "#f59e0b", width: 2.5 },
+        },
+        {
+          name: isZh ? "協同釣魚浪潮 (z ≥ 1.5)" : "Coordinated Wave (z ≥ 1.5)",
+          x: wavePts.map(w => w.alert_date),
+          y: wavePts.map(w => w.rolling_30d_alerts),
+          type: "scatter",
+          mode: "markers",
+          marker: { color: "#ef4444", size: 7, symbol: "diamond" },
+        },
+      ], {
+        ...PLOTLY_LAYOUT_BASE,
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, title: isZh ? "滾動30日警報" : "Rolling 30d" },
+        yaxis2: { overlaying: "y", side: "right", showgrid: false, title: isZh ? "每日警報" : "Daily" },
+      }, { responsive: true, displayModeBar: false });
+
+      renderBankChart();
+
+      // HKPF Annual Loss chart
+      const annual = DATA.hkpf_annual || [];
+      const byCat = {};
+      for (const r of annual) {
+        const key = isZh ? r.category_zh : r.category_en;
+        if (!byCat[key]) byCat[key] = { x: [], y: [] };
+        byCat[key].x.push(String(r.year));
+        byCat[key].y.push(r.total_loss_hkd_million);
+      }
+      const colors = ["#ef4444", "#f59e0b", "#38bdf8", "#a855f7"];
+      const traces = Object.entries(byCat).map(([name, pts], idx) => ({
+        name,
+        x: pts.x,
+        y: pts.y,
+        type: "bar",
+        marker: { color: colors[idx % colors.length] },
+      }));
+      Plotly.newPlot("chart-hkpf", traces, {
+        ...PLOTLY_LAYOUT_BASE,
+        barmode: "stack",
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, title: isZh ? "損失金額 (百萬港元)" : "Loss (HK$ Million)" },
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    function renderBankChart() {
+      const isZh = state.lang === "zh_HK";
+      const filterVal = document.getElementById("bank-type-filter").value || "all";
+      const filtered = (DATA.banks || []).filter(b => filterVal === "all" || b.bank_type === filterVal).slice(0, 14).reverse();
+      Plotly.newPlot("chart-banks", [
+        {
+          name: isZh ? "累計警報" : "Total Alerts",
+          type: "bar",
+          orientation: "h",
+          y: filtered.map(b => isZh ? b.name_zh : b.name_en),
+          x: filtered.map(b => b.total_alerts),
+          marker: { color: filtered.map(b => b.bank_type === "virtual" ? "#a855f7" : b.bank_type === "svf" ? "#10b981" : "#38bdf8") },
+        },
+        {
+          name: isZh ? "近30日警報" : "Last 30d Alerts",
+          type: "bar",
+          orientation: "h",
+          y: filtered.map(b => isZh ? b.name_zh : b.name_en),
+          x: filtered.map(b => b.alerts_30d),
+          marker: { color: "#ef4444" },
+        },
+      ], {
+        ...PLOTLY_LAYOUT_BASE,
+        barmode: "overlay",
+        margin: { t: 12, r: 16, b: 36, l: 155 },
+      }, { responsive: true, displayModeBar: false });
+    }
+
+    function initMap() {
+      if (state.map) return;
+      state.map = L.map("hk-threat-map", { center: [22.302, 114.175], zoom: 12, scrollWheelZoom: true });
+      state.tileLayers = {
+        osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors",
+          maxZoom: 18,
+        }),
+        hklands: L.tileLayer("https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/wgs84/{z}/{x}/{y}.png", {
+          attribution: "&copy; Map information from Lands Department, HKSARG",
+          maxZoom: 19,
+        }),
+        esri: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
+          attribution: "&copy; Esri",
+          maxZoom: 16,
+        }),
+      };
+      state.markerLayer = L.layerGroup().addTo(state.map);
+      state.hkpfLayer = L.layerGroup().addTo(state.map);
+      setBasemap(state.basemap);
+    }
+
+    function syncHKLandsLabelLayer() {
+      if (!state.map) return;
+      if (state.hkLabelLayer) {
+        state.map.removeLayer(state.hkLabelLayer);
+        state.hkLabelLayer = null;
+      }
+      if (state.basemap === "hklands") {
+        const langSeg = state.lang === "zh_HK" ? "tc" : "en";
+        state.hkLabelLayer = L.tileLayer(
+          `https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/${langSeg}/wgs84/{z}/{x}/{y}.png`,
+          { maxZoom: 19 }
+        ).addTo(state.map);
+      }
+    }
+
+    function setBasemap(key) {
+      state.basemap = key;
+      const mapEl = document.getElementById("hk-threat-map");
+      if (key === "osm") mapEl.classList.add("dark-osm-tiles");
+      else mapEl.classList.remove("dark-osm-tiles");
+
+      ["osm", "hklands", "esri"].forEach(k => {
+        const btn = document.getElementById(`bm-${k}`);
+        if (!btn) return;
+        btn.className = k === key
+          ? "px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-fg)]"
+          : "px-2.5 py-1 rounded-md font-semibold bg-[var(--surface)] text-slate-300 border border-[var(--border)]";
+      });
+
+      if (!state.map) return;
+      Object.values(state.tileLayers).forEach(tl => { if (state.map.hasLayer(tl)) state.map.removeLayer(tl); });
+      state.tileLayers[key].addTo(state.map);
+      syncHKLandsLabelLayer();
+    }
+
+    function renderMapMarkers() {
+      if (!state.map || !DATA) return;
+      state.markerLayer.clearLayers();
+      state.hkpfLayer.clearLayers();
+      const isZh = state.lang === "zh_HK";
+
+      const showHkpf = document.getElementById("chk-hkpf-layer").checked;
+      if (showHkpf) {
+        for (const reg of (DATA.hkpf_regional || [])) {
+          const circle = L.circle([reg.lat, reg.lon], {
+            radius: Math.max(1600, reg.phishing_ebanking_cases * 0.85),
+            color: "#a855f7",
+            fillColor: "#a855f7",
+            fillOpacity: 0.14,
+            weight: 1.5,
+            dashArray: "5,5",
+          });
+          circle.bindPopup(`
+            <div class="text-xs space-y-1">
+              <div class="font-bold text-purple-300">${isZh ? reg.region_zh : reg.region_en} (${reg.year})</div>
+              <div>${isZh ? "釣魚及網上理財騙案：" : "Phishing & E-Banking:"} <b>${reg.phishing_ebanking_cases.toLocaleString()}</b></div>
+              <div>${isZh ? "總騙案宗數：" : "Total Deception:"} <b>${reg.total_deception_cases.toLocaleString()}</b></div>
+              <div>${isZh ? "估計財務損失：" : "Est. Loss:"} <b>HK$${reg.total_loss_hkd_million}M</b></div>
+            </div>
+          `);
+          circle.addTo(state.hkpfLayer);
+        }
+      }
+
+      const tierColor = { critical: "#ef4444", high: "#f59e0b", medium: "#38bdf8", low: "#10b981" };
+      for (const b of (DATA.banks || [])) {
+        const col = tierColor[b.risk_tier] || "#38bdf8";
+        const marker = L.circleMarker([b.hq_lat, b.hq_lon], {
+          radius: Math.max(6, Math.min(20, 5 + Math.sqrt(b.total_alerts) * 2.1)),
+          color: "#ffffff",
+          weight: 1.2,
+          fillColor: col,
+          fillOpacity: 0.85,
+        });
+        marker.bindPopup(`
+          <div class="text-xs space-y-1">
+            <div class="font-bold text-white">${isZh ? b.name_zh : b.name_en}</div>
+            <div class="text-slate-400">${isZh ? b.district_zh : b.district_en} · ${isZh ? b.region_zh : b.region_en}</div>
+            <div>${isZh ? "金管局累計警報：" : "Total HKMA Alerts:"} <b>${b.total_alerts}</b></div>
+            <div>${isZh ? "近30日警報／增速：" : "30d Alerts / Surge:"} <b>${b.alerts_30d} (${b.surge_velocity_30d}x)</b></div>
+            <div>${isZh ? "主要攻擊途徑：" : "Dominant Vector:"} <b>${isZh ? b.dominant_vector_zh : b.dominant_vector_en}</b></div>
+          </div>
+        `);
+        marker.addTo(state.markerLayer);
+      }
+    }
+
+    function renderClusters() {
+      const isZh = state.lang === "zh_HK";
+      const cl = DATA.clusters || { summary: [], points: [] };
+      document.getElementById("cluster-sil-badge").textContent = `k=${cl.optimal_k} · Silhouette=${cl.silhouette_score}`;
+
+      const palette = ["#38bdf8", "#ef4444", "#f59e0b", "#10b981", "#a855f7", "#ec4899", "#14b8a6"];
+      const traces = (cl.summary || []).map((c, idx) => {
+        const pts = (cl.points || []).filter(p => p.cluster_id === c.cluster_id);
+        return {
+          name: isZh ? c.name_zh : c.name_en,
+          x: pts.map(p => p.x),
+          y: pts.map(p => p.y),
+          text: pts.map(p => `${isZh ? p.bank_zh : p.bank_en}<br>${p.issue_date}<br>${p.fraud_url_defanged}`),
+          hovertemplate: "%{text}<extra></extra>",
+          mode: "markers",
+          type: "scatter",
+          marker: { size: 7, opacity: 0.85, color: palette[idx % palette.length] },
+        };
+      });
+      Plotly.newPlot("chart-clusters", traces, {
+        ...PLOTLY_LAYOUT_BASE,
+        xaxis: { ...PLOTLY_LAYOUT_BASE.xaxis, title: "SVD Component 1" },
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, title: "SVD Component 2" },
+      }, { responsive: true, displayModeBar: false });
+
+      document.getElementById("cluster-cards").innerHTML = (cl.summary || []).map((c, idx) => `
+        <div class="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${palette[idx % palette.length]}"></span>
+              ${isZh ? c.name_zh : c.name_en}
+            </span>
+            <span class="font-mono text-sky-300 font-semibold">${c.size}</span>
+          </div>
+          <div class="text-[var(--muted)]">${isZh ? "主要目標：" : "Top Target:"} <span class="text-slate-200">${isZh ? c.dominant_bank_zh : c.dominant_bank_en}</span></div>
+          <div class="flex flex-wrap gap-1 pt-0.5">
+            ${(c.top_keywords || []).map(kw => `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">${kw}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function populateFilters() {
+      const isZh = state.lang === "zh_HK";
+      const typeSel = document.getElementById("bank-type-filter");
+      const prevType = typeSel.value || "all";
+      typeSel.innerHTML = [
+        ["all", t("allTypes")],
+        ["retail", t("typeRetail")],
+        ["virtual", t("typeVirtual")],
+        ["svf", t("typeSvf")],
+        ["regulator", t("typeReg")],
+      ].map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+      typeSel.value = prevType;
+
+      const vecSel = document.getElementById("ioc-vector-filter");
+      const prevVec = vecSel.value || "all";
+      const vecs = new Map();
+      for (const r of (DATA.iocs || [])) vecs.set(r.scam_type_code, isZh ? r.scam_type_zh : r.scam_type_en);
+      vecSel.innerHTML = `<option value="all">${t("allVectors")}</option>` +
+        Array.from(vecs.entries()).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      vecSel.value = prevVec;
+
+      const bankSel = document.getElementById("ioc-bank-filter");
+      const prevBank = bankSel.value || "all";
+      const bks = new Map();
+      for (const r of (DATA.iocs || [])) bks.set(r.bank_id, isZh ? r.bank_name_zh : r.bank_name_en);
+      bankSel.innerHTML = `<option value="all">${t("allBanks")}</option>` +
+        Array.from(bks.entries()).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+      bankSel.value = prevBank;
+    }
+
+    function getFilteredIOCs() {
+      const q = (document.getElementById("ioc-search").value || "").toLowerCase();
+      const vec = document.getElementById("ioc-vector-filter").value || "all";
+      const bank = document.getElementById("ioc-bank-filter").value || "all";
+      return (DATA.iocs || []).filter(r => {
+        if (vec !== "all" && r.scam_type_code !== vec) return false;
+        if (bank !== "all" && r.bank_id !== bank) return false;
+        if (q) {
+          const hay = `${r.bank_name_en} ${r.bank_name_zh} ${r.fraud_url_defanged} ${r.scam_type_en} ${r.scam_type_zh}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderIOCTable() {
+      const isZh = state.lang === "zh_HK";
+      const rows = getFilteredIOCs().slice(0, 120);
+      document.getElementById("ioc-tbody").innerHTML = rows.map(r => {
+        const safePr = (r.pr_url && r.pr_url.startsWith("https://www.hkma.gov.hk/"))
+          ? `<a href="${r.pr_url}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline">${t("prLink")} ↗</a>`
+          : `<span class="text-slate-600">—</span>`;
+        return `
+          <tr class="hover:bg-slate-800/40">
+            <td class="py-2 px-2 font-mono text-slate-300 whitespace-nowrap">${r.alert_date}</td>
+            <td class="py-2 px-2 font-semibold text-white whitespace-nowrap">${isZh ? r.bank_name_zh : r.bank_name_en}</td>
+            <td class="py-2 px-2 text-amber-300 whitespace-nowrap">${isZh ? r.scam_type_zh : r.scam_type_en}</td>
+            <td class="py-2 px-2 text-purple-300">${isZh ? r.cluster_name_zh : r.cluster_name_en}</td>
+            <td class="py-2 px-2"><code class="ioc-code text-rose-300 bg-rose-950/30 px-1.5 py-0.5 rounded">${r.fraud_url_defanged}</code></td>
+            <td class="py-2 px-2 whitespace-nowrap">${safePr}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function exportIOCs(fmt) {
+      const rows = getFilteredIOCs();
+      let blob, filename;
+      if (fmt === "json") {
+        blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), count: rows.length, iocs: rows }, null, 2)], { type: "application/json" });
+        filename = "hk_defanged_iocs.json";
+      } else {
+        const cols = ["alert_id", "alert_date", "bank_id", "bank_name_en", "bank_name_zh", "scam_type_en", "scam_type_zh", "fraud_url_defanged", "pr_url"];
+        const lines = [cols.join(",")].concat(rows.map(r => cols.map(c => `"${String(r[c] ?? "").replaceAll('"', '""')}"`).join(",")));
+        blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        filename = "hk_defanged_iocs.csv";
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function switchTab(tabName) {
+      state.tab = tabName;
+      ["scorer", "waves", "map", "ioc"].forEach(k => {
+        document.getElementById(`panel-${k}`).classList.toggle("hidden", k !== tabName);
+        const btn = document.getElementById(`tab-btn-${k}`);
+        btn.className = k === tabName
+          ? "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-fg)] transition"
+          : "px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--card)] text-[var(--fg)] border border-[var(--border)] transition";
+      });
+      if (tabName === "waves") renderWaveCharts();
+      if (tabName === "map") {
+        initMap();
+        setTimeout(() => { state.map.invalidateSize(); renderMapMarkers(); renderClusters(); }, 60);
+      }
+      if (tabName === "ioc") renderIOCTable();
+    }
+
+    function applyLanguageUI() {
+      const isZh = state.lang === "zh_HK";
+      document.documentElement.lang = isZh ? "zh-Hant-HK" : "en";
+      document.title = t("title");
+
+      document.getElementById("lang-en").className = !isZh
+        ? "px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-fg)] transition"
+        : "px-3 py-1.5 rounded-md text-[var(--muted)] hover:text-white transition";
+      document.getElementById("lang-zh").className = isZh
+        ? "px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-fg)] transition"
+        : "px-3 py-1.5 rounded-md text-[var(--muted)] hover:text-white transition";
+
+      const mapIds = {
+        "hdr-title": "title",
+        "hdr-sub": "sub",
+        "hdr-feeds": "feeds",
+        "tab-btn-scorer": "tabScorer",
+        "tab-btn-waves": "tabWaves",
+        "tab-btn-map": "tabMap",
+        "tab-btn-ioc": "tabIoc",
+        "scorer-title": "scorerTitle",
+        "scorer-sub": "scorerSub",
+        "scorer-run-btn": "scorerBtn",
+        "scorer-presets-label": "scorerPresets",
+        "lbl-risk-score": "lblRiskScore",
+        "lbl-defanged": "lblDefanged",
+        "lbl-impersonation-title": "lblImpTitle",
+        "lbl-target-bank": "lblTargetBank",
+        "lbl-pred-vector": "lblPredVector",
+        "lbl-official-domain": "lblOfficialDom",
+        "lbl-typo-dist": "lblTypoDist",
+        "lbl-redflags-title": "lblRedFlags",
+        "lbl-benchmark-title": "lblBenchTitle",
+        "lbl-benchmark-split": "lblBenchSplit",
+        "lbl-featimp-title": "lblFeatTitle",
+        "lbl-featimp-sub": "lblFeatSub",
+        "lbl-wave-title": "lblWaveTitle",
+        "lbl-wave-sub": "lblWaveSub",
+        "legend-wave-coord": "legendCoord",
+        "legend-wave-elev": "legendElev",
+        "lbl-bank-title": "lblBankTitle",
+        "lbl-hkpf-title": "lblHkpfTitle",
+        "lbl-hkpf-sub": "lblHkpfSub",
+        "lbl-map-title": "lblMapTitle",
+        "lbl-map-sub": "lblMapSub",
+        "lbl-basemap": "lblBasemap",
+        "bm-osm": "bmOsm",
+        "bm-hklands": "bmHkLands",
+        "bm-esri": "bmEsri",
+        "lbl-hkpf-overlay": "lblHkpfOverlay",
+        "lbl-cluster-title": "lblClusterTitle",
+        "lbl-cluster-sub": "lblClusterSub",
+        "lbl-cluster-cards-title": "lblClusterCards",
+        "lbl-ioc-title": "lblIocTitle",
+        "lbl-ioc-safety": "lblIocSafety",
+        "btn-export-csv": "btnCsv",
+        "btn-export-json": "btnJson",
+        "th-date": "thDate",
+        "th-bank": "thBank",
+        "th-vector": "thVector",
+        "th-cluster": "thCluster",
+        "th-ioc": "thIoc",
+        "th-pr": "thPr",
+        "ftr-text": "ftr",
+      };
+      for (const [elId, key] of Object.entries(mapIds)) {
+        const el = document.getElementById(elId);
+        if (el) el.textContent = t(key);
+      }
+      document.getElementById("scorer-input").placeholder = t("scorerPlaceholder");
+      document.getElementById("ioc-search").placeholder = t("iocSearchPh");
+
+      if (DATA) {
+        const isLive = DATA.meta && DATA.meta.data_source_mode === "live";
+        document.getElementById("badge-source").textContent = `${isLive ? t("sourceLive") : t("sourceSnap")} · ${DATA.meta.latest_alert_date || ""}`;
+        populateFilters();
+        renderPresets();
+        renderKPIs();
+        runScorer();
+        renderBenchmarkCharts();
+        if (state.tab === "waves") renderWaveCharts();
+        if (state.tab === "map") {
+          syncHKLandsLabelLayer();
+          renderMapMarkers();
+          renderClusters();
+        }
+        if (state.tab === "ioc") renderIOCTable();
+      }
+    }
+
+    function setLang(lang) {
+      state.lang = lang;
+      localStorage.setItem("hk_scam_lang", lang);
+      applyLanguageUI();
+    }
+
+    async function boot() {
+      try {
+        const resp = await fetch("./data/latest.json");
+        DATA = await resp.json();
+        applyLanguageUI();
+      } catch (err) {
+        document.getElementById("badge-source").textContent = "DATA LOAD ERROR";
+        console.error("Failed to load docs/data/latest.json:", err);
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

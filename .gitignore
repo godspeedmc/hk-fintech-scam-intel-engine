@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local DuckDB & transient raw data (keep committed snapshots & docs/data/latest.json)
+data/warehouse.duckdb*
+data/raw/
+models/artifacts/*.joblib
+models/artifacts/*.pkl
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

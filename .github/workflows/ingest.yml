@@ -1,0 +1,48 @@
+name: HKMA & HKPF Live Threat Intelligence Refresh (Daily HKT Cron)
+
+on:
+  schedule:
+    # Daily 02:00 UTC (10:00 HKT)
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hk-scam-intel-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-threat-intel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install hk-scam-intel
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Ingest live HKMA APIs & HKPF stats, rebuild DuckDB, retrain ML & export Pages JSON
+        run: |
+          hk-scam-intel all
+
+      - name: Commit refreshed docs/data/latest.json and defanged IOC exports
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/latest.json exports/defanged_iocs.csv exports/defanged_iocs.json models/artifacts/benchmark_metrics.json || true
+          if git diff --cached --quiet; then
+            echo "No threat intelligence changes to commit."
+          else
+            git commit -m "chore(ingest): refresh live HKMA/HKPF threat intelligence & ML weights"
+            git push
+          fi

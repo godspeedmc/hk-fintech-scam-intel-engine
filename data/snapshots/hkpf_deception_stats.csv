@@ -1,0 +1,34 @@
+year,period,region_en,region_zh,category_code,category_en,category_zh,case_count,loss_hkd_million,lat,lon,source
+2023,2023-FY,Hong Kong Island,香港島,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1420,48.5,22.2793,114.1628,hkpf_cyberdefender
+2023,2023-FY,Kowloon,九龍,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1890,64.2,22.3193,114.1694,hkpf_cyberdefender
+2023,2023-FY,New Territories,新界,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1560,51.8,22.3814,114.1888,hkpf_cyberdefender
+2023,2023-FY,Hong Kong Island,香港島,investment,Online Investment Fraud,網上投資騙案,1680,1420.0,22.2793,114.1628,hkpf_cyberdefender
+2023,2023-FY,Kowloon,九龍,investment,Online Investment Fraud,網上投資騙案,2150,1680.5,22.3193,114.1694,hkpf_cyberdefender
+2023,2023-FY,New Territories,新界,investment,Online Investment Fraud,網上投資騙案,1840,1190.2,22.3814,114.1888,hkpf_cyberdefender
+2023,2023-FY,Hong Kong Island,香港島,shopping,Online Shopping Scam,網上購物騙案,2640,39.4,22.2793,114.1628,hkpf_cyberdefender
+2023,2023-FY,Kowloon,九龍,shopping,Online Shopping Scam,網上購物騙案,3410,51.2,22.3193,114.1694,hkpf_cyberdefender
+2023,2023-FY,New Territories,新界,shopping,Online Shopping Scam,網上購物騙案,3120,44.6,22.3814,114.1888,hkpf_cyberdefender
+2024,2024-FY,Hong Kong Island,香港島,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1610,61.4,22.2793,114.1628,hkpf_cyberdefender
+2024,2024-FY,Kowloon,九龍,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,2180,82.6,22.3193,114.1694,hkpf_cyberdefender
+2024,2024-FY,New Territories,新界,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1790,68.1,22.3814,114.1888,hkpf_cyberdefender
+2024,2024-FY,Hong Kong Island,香港島,investment,Online Investment Fraud,網上投資騙案,1590,1310.0,22.2793,114.1628,hkpf_cyberdefender
+2024,2024-FY,Kowloon,九龍,investment,Online Investment Fraud,網上投資騙案,2020,1540.0,22.3193,114.1694,hkpf_cyberdefender
+2024,2024-FY,New Territories,新界,investment,Online Investment Fraud,網上投資騙案,1730,1085.0,22.3814,114.1888,hkpf_cyberdefender
+2024,2024-FY,Hong Kong Island,香港島,shopping,Online Shopping Scam,網上購物騙案,2980,46.2,22.2793,114.1628,hkpf_cyberdefender
+2024,2024-FY,Kowloon,九龍,shopping,Online Shopping Scam,網上購物騙案,3860,62.4,22.3193,114.1694,hkpf_cyberdefender
+2024,2024-FY,New Territories,新界,shopping,Online Shopping Scam,網上購物騙案,3510,55.8,22.3814,114.1888,hkpf_cyberdefender
+2024,2024-FY,Hong Kong Island,香港島,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,480,92.5,22.2793,114.1628,hkpf_cyberdefender
+2024,2024-FY,Kowloon,九龍,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,620,114.0,22.3193,114.1694,hkpf_cyberdefender
+2024,2024-FY,New Territories,新界,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,510,87.3,22.3814,114.1888,hkpf_cyberdefender
+2025,2025-FY,Hong Kong Island,香港島,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1745,74.8,22.2793,114.1628,hkpf_cyberdefender
+2025,2025-FY,Kowloon,九龍,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,2390,96.4,22.3193,114.1694,hkpf_cyberdefender
+2025,2025-FY,New Territories,新界,phishing,Phishing & Bank Impersonation,釣魚及假冒銀行騙案,1965,78.9,22.3814,114.1888,hkpf_cyberdefender
+2025,2025-FY,Hong Kong Island,香港島,investment,Online Investment Fraud,網上投資騙案,1710,1485.0,22.2793,114.1628,hkpf_cyberdefender
+2025,2025-FY,Kowloon,九龍,investment,Online Investment Fraud,網上投資騙案,2210,1720.0,22.3193,114.1694,hkpf_cyberdefender
+2025,2025-FY,New Territories,新界,investment,Online Investment Fraud,網上投資騙案,1890,1240.0,22.3814,114.1888,hkpf_cyberdefender
+2025,2025-FY,Hong Kong Island,香港島,shopping,Online Shopping Scam,網上購物騙案,3220,52.8,22.2793,114.1628,hkpf_cyberdefender
+2025,2025-FY,Kowloon,九龍,shopping,Online Shopping Scam,網上購物騙案,4180,71.6,22.3193,114.1694,hkpf_cyberdefender
+2025,2025-FY,New Territories,新界,shopping,Online Shopping Scam,網上購物騙案,3790,63.2,22.3814,114.1888,hkpf_cyberdefender
+2025,2025-FY,Hong Kong Island,香港島,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,540,108.2,22.2793,114.1628,hkpf_cyberdefender
+2025,2025-FY,Kowloon,九龍,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,710,136.5,22.3193,114.1694,hkpf_cyberdefender
+2025,2025-FY,New Territories,新界,ebanking_takeover,E-Banking & Account Takeover,網上理財及戶口盜用,595,101.4,22.3814,114.1888,hkpf_cyberdefender
