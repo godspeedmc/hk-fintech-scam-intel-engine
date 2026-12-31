@@ -175,21 +175,21 @@
           <div class="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 space-y-3">
             <h3 id="lbl-impersonation-title" class="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">Impersonation &amp; Attack Vector</h3>
             <div class="grid grid-cols-2 gap-3 text-xs">
-              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 min-w-0">
                 <div id="lbl-target-bank" class="text-[var(--muted)]">Targeted HK Bank</div>
-                <div id="res-bank" class="font-bold text-white mt-0.5 text-sm">--</div>
+                <div id="res-bank" class="font-bold text-white mt-0.5 text-sm leading-snug break-words">--</div>
               </div>
-              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 min-w-0">
                 <div id="lbl-pred-vector" class="text-[var(--muted)]">Predicted Attack Vector</div>
-                <div id="res-vector" class="font-bold text-sky-300 mt-0.5 text-sm">--</div>
+                <div id="res-vector" class="font-bold text-sky-300 mt-0.5 text-sm leading-snug break-words">--</div>
               </div>
-              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 min-w-0">
                 <div id="lbl-official-domain" class="text-[var(--muted)]">Official Domain</div>
-                <div id="res-official-domain" class="font-mono text-emerald-300 mt-0.5">--</div>
+                <div id="res-official-domain" class="font-mono text-emerald-300 mt-0.5 break-all">--</div>
               </div>
-              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800">
+              <div class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 min-w-0">
                 <div id="lbl-typo-dist" class="text-[var(--muted)]">Edit Dist / Similarity</div>
-                <div id="res-typo-metrics" class="font-mono text-amber-300 mt-0.5">--</div>
+                <div id="res-typo-metrics" class="font-mono text-amber-300 mt-0.5 break-words">--</div>
               </div>
             </div>
             <div id="res-official-status" class="text-xs px-3 py-2 rounded-lg bg-slate-900/70 border border-slate-800 text-[var(--muted)]">--</div>
@@ -1067,10 +1067,10 @@
         { label: t("kpiAuc"), val: `${(k.lr_roc_auc * 100).toFixed(1)}%`, sub: `LGBM ${(k.lgbm_roc_auc * 100).toFixed(1)}% · ${t("kpiAucSub")}`, accent: "text-emerald-400" },
       ];
       document.getElementById("kpi-grid").innerHTML = cards.map(c => `
-        <div class="glass-card p-3.5">
-          <div class="text-[11px] font-semibold text-[var(--muted)]">${c.label}</div>
-          <div class="${c.small ? "text-base" : "text-2xl"} font-extrabold ${c.accent} mt-1 truncate">${c.val}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5 truncate">${c.sub}</div>
+        <div class="glass-card p-3.5 min-w-0 flex flex-col justify-between">
+          <div class="text-[11px] font-semibold text-[var(--muted)] leading-snug">${c.label}</div>
+          <div class="${c.small ? "text-base leading-snug" : "text-2xl leading-tight"} font-extrabold ${c.accent} mt-1 break-words">${c.val}</div>
+          <div class="text-[11px] text-slate-400 mt-1 leading-snug break-words">${c.sub}</div>
         </div>
       `).join("");
     }
@@ -1121,7 +1121,8 @@
         marker: { color: topF.map(f => f.weight >= 0 ? "#ef4444" : "#10b981") },
       }], {
         ...PLOTLY_LAYOUT_BASE,
-        margin: { t: 14, r: 18, b: 36, l: 145 },
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, automargin: true },
+        margin: { t: 14, r: 18, b: 36, l: 12 },
       }, { responsive: true, displayModeBar: false });
     }
 
@@ -1216,7 +1217,8 @@
       ], {
         ...PLOTLY_LAYOUT_BASE,
         barmode: "overlay",
-        margin: { t: 12, r: 16, b: 36, l: 155 },
+        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, automargin: true },
+        margin: { t: 12, r: 18, b: 36, l: 12 },
       }, { responsive: true, displayModeBar: false });
     }
 
@@ -1359,8 +1361,8 @@
       document.getElementById("cluster-cards").innerHTML = (cl.summary || []).map((c, idx) => `
         <div class="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-xs">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-white flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${palette[idx % palette.length]}"></span>
+            <span class="font-bold text-white flex items-center gap-1.5 leading-snug">
+              <span class="w-2.5 h-2.5 rounded-full inline-block shrink-0" style="background:${palette[idx % palette.length]}"></span>
               ${isZh ? c.name_zh : c.name_en}
             </span>
             <span class="font-mono text-sky-300 font-semibold">${c.size}</span>
