@@ -74,6 +74,19 @@ def _record_id(parts: list[str]) -> str:
     return digest[:16]
 
 
+def _parse_iso_date(raw: Any) -> str:
+    """Parse HKMA date strings into strict YYYY-MM-DD or return empty string."""
+    text = str(raw or "").strip()[:10]
+    if not text:
+        return ""
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+        except ValueError:
+            continue
+    return ""
+
+
 def normalize_fraud_scam_records(
     en_records: list[dict[str, Any]],
     tc_records: list[dict[str, Any]] | None = None,
@@ -81,19 +94,22 @@ def normalize_fraud_scam_records(
     """Normalize raw HKMA fraudulent-bank-scams records into canonical bilingual schema."""
     tc_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for rec in tc_records or []:
-        key = (str(rec.get("issue_date", "")).strip(), str(rec.get("fraud_website_address", "")).strip().lower())
-        tc_by_key[key] = rec
+        dt_tc = _parse_iso_date(rec.get("issue_date"))
+        addr_tc = str(rec.get("fraud_website_address") or "").strip().splitlines()[0].strip().lower() if rec.get("fraud_website_address") else ""
+        if dt_tc:
+            tc_by_key[(dt_tc, addr_tc)] = rec
 
     normalized: list[dict[str, Any]] = []
     seen: set[str] = set()
     for rec in en_records:
-        issue_date = str(rec.get("issue_date", "")).strip()[:10]
-        if not issue_date or len(issue_date) < 10:
+        issue_date = _parse_iso_date(rec.get("issue_date"))
+        if not issue_date:
             continue
-        alleged_en = str(rec.get("alleged_name", "")).strip()
-        scam_type_raw_en = str(rec.get("scam_type", "")).strip()
-        raw_website = str(rec.get("fraud_website_address", "")).strip()
-        pr_url_raw = str(rec.get("pr_url", "")).strip()
+        alleged_en = str(rec.get("alleged_name") or "").strip()
+        scam_type_raw_en = str(rec.get("scam_type") or "").strip()
+        raw_website_full = str(rec.get("fraud_website_address") or "").strip()
+        raw_website = raw_website_full.splitlines()[0].strip() if raw_website_full else ""
+        pr_url_raw = str(rec.get("pr_url") or "").strip()
 
         tc_match = tc_by_key.get((issue_date, raw_website.lower()), {})
         alleged_zh = str(rec.get("alleged_name_zh") or tc_match.get("alleged_name") or alleged_en).strip()
@@ -137,19 +153,20 @@ def normalize_scam_alert_records(
     """Normalize HKMA general Scam Alert RSS-API records into canonical bilingual schema."""
     tc_by_date_idx: dict[str, list[dict[str, Any]]] = {}
     for rec in tc_records or []:
-        dt = str(rec.get("date", "")).strip()[:10]
-        tc_by_date_idx.setdefault(dt, []).append(rec)
+        dt = _parse_iso_date(rec.get("date"))
+        if dt:
+            tc_by_date_idx.setdefault(dt, []).append(rec)
 
     used_tc: dict[str, int] = {}
     normalized: list[dict[str, Any]] = []
     seen: set[str] = set()
 
     for rec in en_records:
-        dt = str(rec.get("date", "")).strip()[:10]
-        if not dt or len(dt) < 10:
+        dt = _parse_iso_date(rec.get("date"))
+        if not dt:
             continue
-        title_en = str(rec.get("title", "")).strip()
-        link_raw = str(rec.get("link", "")).strip()
+        title_en = str(rec.get("title") or "").strip()
+        link_raw = str(rec.get("link") or "").strip()
 
         idx = used_tc.get(dt, 0)
         tc_candidates = tc_by_date_idx.get(dt, [])

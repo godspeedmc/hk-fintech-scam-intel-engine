@@ -203,11 +203,15 @@ def train_dual_head_models(
     from sklearn.preprocessing import StandardScaler
 
     # --- Head 1: Binary Phishing vs Official HK Benign URLs ---
-    pos_texts = [
-        refang_url(str(r.get("fraud_url_defanged", ""))) or str(r.get("alleged_name_en", ""))
-        for r in fraud_scams
-        if str(r.get("fraud_url_defanged", "")).strip()
-    ]
+    seen_pos: set[str] = set()
+    pos_texts: list[str] = []
+    for r in fraud_scams:
+        cand = refang_url(str(r.get("fraud_url_defanged", "")))
+        if cand and cand not in seen_pos:
+            seen_pos.add(cand)
+            pos_texts.append(cand)
+        if len(pos_texts) >= 600:
+            break
     neg_texts = list(BENIGN_HK_OFFICIAL_URLS)
 
     all_texts = pos_texts + neg_texts
@@ -292,13 +296,13 @@ def train_dual_head_models(
         for r in fraud_scams
     ]
     vec_labels = [str(r.get("scam_type_code", "other")) for r in fraud_scams]
-    # Keep classes with >= 3 samples for stable multiclass training
     label_counts: dict[str, int] = {}
     for lbl in vec_labels:
         label_counts[lbl] = label_counts.get(lbl, 0) + 1
     valid_vec_idx = [i for i, lbl in enumerate(vec_labels) if label_counts[lbl] >= 3]
     vec_texts_f = [vec_texts[i] for i in valid_vec_idx]
     vec_labels_f = [vec_labels[i] for i in valid_vec_idx]
+    unique_vec_classes = sorted(set(vec_labels_f))
 
     vec_tfidf = TfidfVectorizer(
         tokenizer=tokenize_for_tfidf,
@@ -308,10 +312,32 @@ def train_dual_head_models(
         min_df=2,
         norm="l2",
     )
-    X_vec = vec_tfidf.fit_transform(vec_texts_f).toarray()
-    lr_vec = LogisticRegression(C=2.0, max_iter=1000, class_weight="balanced", random_state=random_state)
-    lr_vec.fit(X_vec, vec_labels_f)
-    vec_acc = round(float(lr_vec.score(X_vec, vec_labels_f)), 4)
+    if len(unique_vec_classes) >= 2:
+        X_vec = vec_tfidf.fit_transform(vec_texts_f).toarray()
+        lr_vec = LogisticRegression(C=2.0, max_iter=1000, class_weight="balanced", random_state=random_state)
+        lr_vec.fit(X_vec, vec_labels_f)
+        vec_acc = round(float(lr_vec.score(X_vec, vec_labels_f)), 4)
+        vec_classes = [str(c) for c in lr_vec.classes_]
+        if len(vec_classes) == 2 and lr_vec.coef_.shape[0] == 1:
+            # Expand binary LogisticRegression into explicit 2-class softmax weights
+            w1 = [round(float(x), 6) for x in lr_vec.coef_[0]]
+            w0 = [round(-float(x), 6) for x in lr_vec.coef_[0]]
+            b1 = round(float(lr_vec.intercept_[0]), 6)
+            vec_intercept = [-b1, b1]
+            vec_coef = [w0, w1]
+        else:
+            vec_intercept = [round(float(v), 6) for v in lr_vec.intercept_]
+            vec_coef = [[round(float(x), 6) for x in row] for row in lr_vec.coef_]
+        vec_vocab_sorted = sorted(vec_tfidf.vocabulary_.items(), key=lambda kv: kv[1])
+        vec_idf = [round(float(v), 6) for v in vec_tfidf.idf_]
+    else:
+        fallback_cls = unique_vec_classes[0] if unique_vec_classes else "fraudulent_website"
+        vec_classes = [fallback_cls]
+        vec_intercept = [0.0]
+        vec_coef = [[]]
+        vec_vocab_sorted = []
+        vec_idf = []
+        vec_acc = 1.0
 
     # Feature importance summary (top numeric + token weights)
     num_coefs = lr_full.coef_[0][: len(ALL_NUMERIC_FEATURES)]
@@ -326,7 +352,6 @@ def train_dual_head_models(
     )
 
     vocab_sorted = sorted(tfidf.vocabulary_.items(), key=lambda kv: kv[1])
-    vec_vocab_sorted = sorted(vec_tfidf.vocabulary_.items(), key=lambda kv: kv[1])
 
     browser_model: dict[str, Any] = {
         "version": "1.0",
@@ -341,11 +366,11 @@ def train_dual_head_models(
             "idf": [round(float(v), 6) for v in tfidf.idf_],
         },
         "vector_lr": {
-            "classes": [str(c) for c in lr_vec.classes_],
-            "intercept": [round(float(v), 6) for v in lr_vec.intercept_],
-            "coef": [[round(float(x), 6) for x in row] for row in lr_vec.coef_],
+            "classes": vec_classes,
+            "intercept": vec_intercept,
+            "coef": vec_coef,
             "vocab": {tok: int(idx) for tok, idx in vec_vocab_sorted},
-            "idf": [round(float(v), 6) for v in vec_tfidf.idf_],
+            "idf": vec_idf,
             "train_accuracy": vec_acc,
         },
         "banks": [b.to_dict() for b in load_banks() if b.bank_id != "other"],
