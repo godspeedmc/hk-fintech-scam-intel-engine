@@ -38,7 +38,7 @@ jobs:
           RC=$?
           echo "$OUT"
           if [ $RC -ne 0 ]; then
-            echo "$OUT" | tail -n 30 | while IFS= read -r line; do echo "::error::$line"; done
+            echo "$OUT" | tail -n 8 | while IFS= read -r line; do echo "::error::$line"; done
             exit $RC
           fi
 

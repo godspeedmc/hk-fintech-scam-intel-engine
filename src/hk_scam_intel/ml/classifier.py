@@ -212,6 +212,19 @@ def train_dual_head_models(
             pos_texts.append(cand)
         if len(pos_texts) >= 600:
             break
+    if len(pos_texts) < 20:
+        from hk_scam_intel.config import SNAPSHOT_DIR
+
+        snap_file = SNAPSHOT_DIR / "hkma_fraud_scams.json"
+        if snap_file.exists():
+            snap_data = json.loads(snap_file.read_text(encoding="utf-8"))
+            for r in snap_data.get("records", []):
+                cand = refang_url(str(r.get("fraud_url_defanged", "")))
+                if cand and cand not in seen_pos:
+                    seen_pos.add(cand)
+                    pos_texts.append(cand)
+                if len(pos_texts) >= 200:
+                    break
     neg_texts = list(BENIGN_HK_OFFICIAL_URLS)
 
     all_texts = pos_texts + neg_texts
