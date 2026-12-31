@@ -147,12 +147,12 @@ def build_warehouse(
             sql_text = sql_file.read_text(encoding="utf-8")
             con.execute(sql_text)
 
-        wave_days = int(con.execute("SELECT COUNT(*) FROM mart_phishing_waves").fetchone()[0])
-        coord_waves = int(
-            con.execute(
-                "SELECT COUNT(*) FROM mart_phishing_waves WHERE wave_status = 'coordinated_wave'"
-            ).fetchone()[0]
-        )
+        wave_row = con.execute("SELECT COUNT(*) FROM mart_phishing_waves").fetchone()
+        wave_days = int(wave_row[0]) if wave_row else 0
+        coord_row = con.execute(
+            "SELECT COUNT(*) FROM mart_phishing_waves WHERE wave_status = 'coordinated_wave'"
+        ).fetchone()
+        coord_waves = int(coord_row[0]) if coord_row else 0
     finally:
         con.close()
 

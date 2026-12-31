@@ -258,7 +258,7 @@ def train_dual_head_models(
         verbose=-1,
     )
     lgbm.fit(X_train, y_train)
-    lgb_probs = lgbm.predict_proba(X_test)[:, 1]
+    lgb_probs = np.asarray(lgbm.predict_proba(X_test), dtype=float)[:, 1]
     lgb_preds = (lgb_probs >= 0.5).astype(int)
 
     def _metrics(y_true: np.ndarray, probs: np.ndarray, preds: np.ndarray) -> dict[str, float]:
