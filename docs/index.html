@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HK Financial Scam &amp; Phishing Threat Intelligence Pipeline</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230b1324'/><path d='M32 10l18 7v14c0 12-7.6 21.5-18 25-10.4-3.5-18-13-18-25V17l18-7z' fill='%2338bdf8' fill-opacity='.25' stroke='%2338bdf8' stroke-width='3'/></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -50,6 +51,13 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.75rem;
       word-break: break-all;
+    }
+    @keyframes scorerFlash {
+      0% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.85); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    .scorer-flash > div {
+      animation: scorerFlash 0.65s ease-out;
     }
   </style>
 </head>
@@ -105,22 +113,35 @@
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2.5">
-          <input
-            id="scorer-input"
-            type="text"
-            class="flex-1 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-mono"
-            placeholder="Paste suspicious URL or SMS (e.g., https://hsbc-hk-security-verify.top/ebanking/login)"
-            value="https://personal.hsbc-hk-ebanking-login.top/auth/verify"
-            onkeydown="if (event.key === 'Enter') runScorer();"
-          />
+          <div class="relative flex-1 flex items-center">
+            <input
+              id="scorer-input"
+              type="text"
+              class="w-full rounded-lg bg-[var(--surface)] border border-[var(--border)] pl-3.5 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 font-mono"
+              placeholder="Paste suspicious URL or SMS (e.g., https://hsbc-hk-security-verify.top/ebanking/login)"
+              value="https://personal.hsbc-hk-ebanking-login.top/auth/verify"
+              onkeydown="if (event.key === 'Enter') runScorer(true);"
+            />
+            <button
+              id="scorer-clear-btn"
+              type="button"
+              onclick="clearScorerInput()"
+              title="Clear input"
+              aria-label="Clear input"
+              class="absolute right-2.5 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded hover:bg-slate-800 transition"
+            >✕</button>
+          </div>
           <button
             id="scorer-run-btn"
-            onclick="runScorer()"
-            class="px-5 py-2.5 rounded-lg bg-[var(--primary)] hover:bg-sky-300 text-[var(--primary-fg)] font-bold text-sm transition shrink-0"
+            type="button"
+            onclick="runScorer(true)"
+            class="px-5 py-2.5 rounded-lg bg-[var(--primary)] hover:bg-sky-300 active:scale-[0.98] text-[var(--primary-fg)] font-bold text-sm transition shrink-0 cursor-pointer"
           >
             Analyze Threat
           </button>
         </div>
+
+        <div id="scorer-status" class="text-xs text-slate-400 min-h-[1rem]" aria-live="polite"></div>
 
         <div class="space-y-1.5">
           <div id="scorer-presets-label" class="text-[11px] uppercase tracking-wider text-[var(--muted)] font-semibold">Quick Test Presets</div>
@@ -128,7 +149,7 @@
         </div>
 
         <!-- Scorer Output Grid -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
+        <div id="scorer-results-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-4 pt-2">
           <!-- Risk Gauge Card -->
           <div class="rounded-xl bg-[var(--surface)] border border-[var(--border)] p-4 flex flex-col justify-between space-y-3">
             <div class="flex items-center justify-between">
@@ -590,7 +611,7 @@
     }
 
     function defangUrl(url) {
-      let c = (url || "").trim().replace(/[<>'"]/g, "");
+      let c = refangUrl(url).trim().replace(/[<>'"]/g, "");
       if (!c) return "";
       c = c.replace(/^https:\/\//i, "hxxps://").replace(/^http:\/\//i, "hxxp://");
       if (c.includes("://")) {
@@ -878,8 +899,12 @@
       const predVecLabels = (model.scam_types && model.scam_types[predVecCode]) || { en: "Fraudulent Website", zh: "欺詐網站" };
 
       attrs.sort((a, b) => Math.abs(b.contrib) - Math.abs(a.contrib));
+      const trimmedInput = (rawInput || "").trim();
+      const defangedDisplay = /(?:hxxps?|https?):\/\//i.test(trimmedInput)
+        ? trimmedInput.replace(/(?:hxxps?|https?):\/\/[^\s<>"'()]+/gi, m => defangUrl(m))
+        : (!trimmedInput.includes(" ") && trimmedInput.includes(".") ? defangUrl(trimmedInput) : trimmedInput);
       return {
-        defanged: rawInput.includes("://") ? defangUrl(rawInput) : rawInput.replace(/https?:\/\/[^\s]+/gi, m => defangUrl(m)),
+        defanged: defangedDisplay,
         score,
         tier,
         bank: bestBank || { bank_id: "other", name_en: "Other HK Institution", name_zh: "其他香港金融機構" },
@@ -895,12 +920,60 @@
       };
     }
 
-    function runScorer() {
-      if (!DATA) return;
-      const input = document.getElementById("scorer-input").value.trim();
-      if (!input) return;
-      const r = scoreInputML(input);
+    let pendingUserScore = false;
+
+    function clearScorerInput() {
+      const inputEl = document.getElementById("scorer-input");
+      inputEl.value = "";
+      inputEl.focus();
+      const statusEl = document.getElementById("scorer-status");
+      if (statusEl) {
+        statusEl.className = "text-xs text-slate-400 min-h-[1rem]";
+        statusEl.textContent = state.lang === "zh_HK"
+          ? "已清除輸入欄，請貼上可疑網址或釣魚短訊後點擊「即時分析威脅」。"
+          : "Input cleared — paste any suspicious URL or SMS and click Analyze Threat.";
+      }
+    }
+
+    function runScorer(userTriggered = false) {
       const isZh = state.lang === "zh_HK";
+      const statusEl = document.getElementById("scorer-status");
+      if (!DATA) {
+        pendingUserScore = true;
+        if (statusEl) {
+          statusEl.className = "text-xs text-amber-300 min-h-[1rem]";
+          statusEl.textContent = isZh
+            ? "正在載入機器學習模型權重，完成後將自動分析..."
+            : "Loading ML model weights — analysis will run automatically in a moment...";
+        }
+        return;
+      }
+      const inputEl = document.getElementById("scorer-input");
+      const input = (inputEl.value || "").trim();
+      if (!input) {
+        if (statusEl) {
+          statusEl.className = "text-xs text-amber-300 min-h-[1rem]";
+          statusEl.textContent = isZh
+            ? "請先輸入可疑網址或釣魚短訊內容。"
+            : "Please enter a suspicious URL or SMS message to analyze.";
+        }
+        inputEl.focus();
+        return;
+      }
+
+      const t0 = performance.now();
+      let r;
+      try {
+        r = scoreInputML(input);
+      } catch (err) {
+        console.error("Scorer error:", err);
+        if (statusEl) {
+          statusEl.className = "text-xs text-red-400 min-h-[1rem]";
+          statusEl.textContent = isZh ? `分析發生錯誤：${err.message}` : `Analysis error: ${err.message}`;
+        }
+        return;
+      }
+      const elapsedMs = (performance.now() - t0).toFixed(1);
 
       document.getElementById("res-score-num").textContent = r.score.toFixed(1);
       const badge = document.getElementById("res-tier-badge");
@@ -920,16 +993,16 @@
       document.getElementById("res-official-domain").textContent = r.officialDomain;
       document.getElementById("res-typo-metrics").textContent = `d=${r.editDist} · ${(r.sim * 100).toFixed(0)}%`;
 
-      const statusEl = document.getElementById("res-official-status");
+      const officialStatusEl = document.getElementById("res-official-status");
       if (r.exactOfficial) {
-        statusEl.textContent = "✓ " + t("exactOfficialMsg");
-        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300";
+        officialStatusEl.textContent = "✓ " + t("exactOfficialMsg");
+        officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300";
       } else if (r.homoglyph) {
-        statusEl.textContent = "⚠ " + t("homoglyphMsg");
-        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300";
+        officialStatusEl.textContent = "⚠ " + t("homoglyphMsg");
+        officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300";
       } else {
-        statusEl.textContent = "⚠ " + t("typosquatMsg");
-        statusEl.className = "text-xs px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200";
+        officialStatusEl.textContent = "⚠ " + t("typosquatMsg");
+        officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200";
       }
 
       const attrBox = document.getElementById("res-attributions");
@@ -948,12 +1021,29 @@
             </div>
           </div>`;
       }).join("");
+
+      const nowStr = new Date().toLocaleTimeString();
+      if (statusEl) {
+        statusEl.className = "text-xs text-sky-300 min-h-[1rem]";
+        statusEl.textContent = isZh
+          ? `✓ 已於 ${nowStr} 完成瀏覽器端 ML 評分 (${elapsedMs} ms) — 風險指數 ${r.score.toFixed(1)}/100（${tierMap[r.tier]}）`
+          : `✓ Analyzed at ${nowStr} (${elapsedMs} ms, client-side ML) — Score ${r.score.toFixed(1)}/100 (${tierMap[r.tier]})`;
+      }
+
+      if (userTriggered) {
+        const grid = document.getElementById("scorer-results-grid");
+        if (grid) {
+          grid.classList.remove("scorer-flash");
+          void grid.offsetWidth;
+          grid.classList.add("scorer-flash");
+        }
+      }
     }
 
     function renderPresets() {
       const isZh = state.lang === "zh_HK";
       document.getElementById("scorer-presets").innerHTML = PRESETS.map((p, idx) => `
-        <button onclick="applyPreset(${idx})" class="px-2.5 py-1 rounded-md text-xs border transition ${
+        <button type="button" onclick="applyPreset(${idx})" class="px-2.5 py-1 rounded-md text-xs border transition cursor-pointer ${
           p.danger
             ? "bg-red-500/10 text-red-200 border-red-500/30 hover:bg-red-500/20"
             : "bg-emerald-500/10 text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20"
@@ -963,7 +1053,7 @@
 
     function applyPreset(idx) {
       document.getElementById("scorer-input").value = PRESETS[idx].val;
-      runScorer();
+      runScorer(true);
     }
 
     function renderKPIs() {
@@ -996,6 +1086,7 @@
     };
 
     function renderBenchmarkCharts() {
+      if (typeof Plotly === "undefined") return;
       const bm = DATA.model.benchmarks;
       const metrics = ["roc_auc", "pr_auc", "f1", "precision", "recall"];
       const labels = ["ROC-AUC", "PR-AUC", "F1", "Precision", "Recall"];
@@ -1035,6 +1126,7 @@
     }
 
     function renderWaveCharts() {
+      if (typeof Plotly === "undefined") return;
       const isZh = state.lang === "zh_HK";
       const waves = DATA.waves || [];
       const dates = waves.map(w => w.alert_date);
@@ -1100,6 +1192,7 @@
     }
 
     function renderBankChart() {
+      if (typeof Plotly === "undefined") return;
       const isZh = state.lang === "zh_HK";
       const filterVal = document.getElementById("bank-type-filter").value || "all";
       const filtered = (DATA.banks || []).filter(b => filterVal === "all" || b.bank_type === filterVal).slice(0, 14).reverse();
@@ -1128,7 +1221,7 @@
     }
 
     function initMap() {
-      if (state.map) return;
+      if (state.map || typeof L === "undefined") return;
       state.map = L.map("hk-threat-map", { center: [22.302, 114.175], zoom: 12, scrollWheelZoom: true });
       state.tileLayers = {
         osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -1255,11 +1348,13 @@
           marker: { size: 7, opacity: 0.85, color: palette[idx % palette.length] },
         };
       });
-      Plotly.newPlot("chart-clusters", traces, {
-        ...PLOTLY_LAYOUT_BASE,
-        xaxis: { ...PLOTLY_LAYOUT_BASE.xaxis, title: "SVD Component 1" },
-        yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, title: "SVD Component 2" },
-      }, { responsive: true, displayModeBar: false });
+      if (typeof Plotly !== "undefined") {
+        Plotly.newPlot("chart-clusters", traces, {
+          ...PLOTLY_LAYOUT_BASE,
+          xaxis: { ...PLOTLY_LAYOUT_BASE.xaxis, title: "SVD Component 1" },
+          yaxis: { ...PLOTLY_LAYOUT_BASE.yaxis, title: "SVD Component 2" },
+        }, { responsive: true, displayModeBar: false });
+      }
 
       document.getElementById("cluster-cards").innerHTML = (cl.summary || []).map((c, idx) => `
         <div class="p-3 rounded-lg bg-[var(--surface)] border border-[var(--border)] space-y-1.5 text-xs">
@@ -1375,7 +1470,7 @@
       if (tabName === "waves") renderWaveCharts();
       if (tabName === "map") {
         initMap();
-        setTimeout(() => { state.map.invalidateSize(); renderMapMarkers(); renderClusters(); }, 60);
+        setTimeout(() => { if (state.map) state.map.invalidateSize(); renderMapMarkers(); renderClusters(); }, 60);
       }
       if (tabName === "ioc") renderIOCTable();
     }
@@ -1478,9 +1573,14 @@
 
     async function boot() {
       try {
-        const resp = await fetch("./data/latest.json");
+        const resp = await fetch("./data/latest.json", { cache: "no-cache" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         DATA = await resp.json();
         applyLanguageUI();
+        if (pendingUserScore) {
+          pendingUserScore = false;
+          runScorer(true);
+        }
       } catch (err) {
         document.getElementById("badge-source").textContent = "DATA LOAD ERROR";
         console.error("Failed to load docs/data/latest.json:", err);

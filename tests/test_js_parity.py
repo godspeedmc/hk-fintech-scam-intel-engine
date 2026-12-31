@@ -25,11 +25,10 @@ SAMPLE_INPUTS = [
 def _extract_js_scorer_code(html_text: str) -> str:
     """Extract the inline scoring helper block from docs/index.html."""
     start_marker = "const SUSPICIOUS_TLDS ="
-    end_marker = "function runScorer()"
+    end_marker = "let pendingUserScore = false;"
     start_idx = html_text.index(start_marker)
     end_idx = html_text.index(end_marker, start_idx)
     block = html_text[start_idx:end_idx]
-    # Remove any accidental DOM references (none expected in pure scoring functions)
     assert re.search(r"\bdocument\.", block) is None
     return block
 
