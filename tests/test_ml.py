@@ -46,6 +46,13 @@ def test_typosquatting_and_homoglyphs() -> None:
     assert typo_res.closest_bank_id == "bochk"
     assert typo_res.has_homoglyph_swap is True
 
+    # Real-world live HKMA feeds can include malformed brackets that trip stdlib urlparse()
+    malformed = "https://hsbc-fake[1].top/login"
+    mal_feats = extract_lexical_features(malformed)
+    mal_typo = analyze_typosquatting(malformed)
+    assert mal_feats["suspicious_tld_score"] == 1.0
+    assert mal_typo.closest_bank_id == "hsbc"
+
 
 def test_clustering_and_dual_head_classifier(tmp_path: Path) -> None:
     pytest.importorskip("sklearn")

@@ -180,20 +180,30 @@ def _brand_tokens() -> tuple[str, ...]:
     return tuple(sorted(tokens))
 
 
+def safe_parse_url(url: str) -> tuple[str, str, str]:
+    """Safely parse real-world malformed phishing URLs without raising ValueError on brackets."""
+    if not url:
+        return "", "", ""
+    candidate = url if "://" in url else f"https://{url}"
+    for attempt in (candidate, candidate.replace("[", "").replace("]", "")):
+        try:
+            parsed = urlparse(attempt)
+            host = (parsed.hostname or "").lower()
+            path_query = (parsed.path or "") + (f"?{parsed.query}" if parsed.query else "")
+            return parsed.scheme.lower(), host, path_query
+        except ValueError:
+            continue
+    return "", "", ""
+
+
 def extract_lexical_features(raw_input: str) -> dict[str, float]:
     """Extract 18 deterministic lexical & social-engineering features from URL or SMS text."""
     refanged = refang_url(raw_input or "").strip()
     extracted_url = extract_first_url(refanged)
     lowered_full = refanged.lower()
 
-    host = ""
-    path_query = ""
-    is_https = 0.0
-    if extracted_url:
-        parsed = urlparse(extracted_url if "://" in extracted_url else f"https://{extracted_url}")
-        host = (parsed.hostname or "").lower()
-        path_query = (parsed.path or "") + (f"?{parsed.query}" if parsed.query else "")
-        is_https = 1.0 if parsed.scheme.lower() == "https" else 0.0
+    scheme, host, path_query = safe_parse_url(extracted_url)
+    is_https = 1.0 if scheme == "https" else 0.0
 
     subdomain, reg_domain, tld = split_domain_parts(host)
     subdomain_depth = float(len([p for p in subdomain.split(".") if p])) if subdomain else 0.0

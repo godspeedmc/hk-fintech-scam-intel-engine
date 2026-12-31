@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from urllib.parse import urlparse
 
 from hk_scam_intel.config import HKBank, load_banks
-from hk_scam_intel.ml.lexical import extract_first_url, split_domain_parts
+from hk_scam_intel.ml.lexical import extract_first_url, safe_parse_url, split_domain_parts
 
 TYPOSQUAT_FEATURE_NAMES: tuple[str, ...] = (
     "min_edit_distance",
@@ -128,10 +127,7 @@ def analyze_typosquatting(raw_input: str, banks: tuple[HKBank, ...] | None = Non
     """Compare an input URL/SMS against every official HK bank domain."""
     bank_list = banks or load_banks()
     url = extract_first_url(raw_input)
-    host = ""
-    if url:
-        parsed = urlparse(url if "://" in url else f"https://{url}")
-        host = (parsed.hostname or "").lower()
+    _, host, _ = safe_parse_url(url)
 
     _, reg_domain, _ = split_domain_parts(host)
     host_stem = reg_domain.split(".")[0] if reg_domain else host
