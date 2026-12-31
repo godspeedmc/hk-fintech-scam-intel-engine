@@ -16,12 +16,8 @@ _SAFE_DOMAINS = (
 )
 
 
-def defang_url(url: str) -> str:
-    """Defang a URL or domain string (`https://` -> `hxxps://`, `.` -> `[.]`).
-
-    Safe for display in SOC tables, CSV/JSON IOC exports, and web dashboards.
-    """
-    cleaned = (url or "").strip()
+def _defang_single(url: str) -> str:
+    cleaned = refang_url(url).strip()
     if not cleaned:
         return ""
     cleaned = cleaned.replace("<", "").replace(">", "").replace('"', "").replace("'", "")
@@ -30,7 +26,6 @@ def defang_url(url: str) -> str:
             lambda m: ("hxxps" if m.group(1).lower() == "https" else "hxxp") + m.group(2),
             cleaned,
         )
-    # Defang dots only in the host portion (or whole string if no slash after scheme)
     if "://" in cleaned:
         scheme, rest = cleaned.split("://", 1)
         if "/" in rest:
@@ -38,6 +33,17 @@ def defang_url(url: str) -> str:
             return f"{scheme}://{host.replace('.', '[.]')}/{path}"
         return f"{scheme}://{rest.replace('.', '[.]')}"
     return cleaned.replace(".", "[.]")
+
+
+def defang_url(url: str) -> str:
+    """Idempotently defang a URL, domain, or semicolon-separated URL list (`https://` -> `hxxps://`, `.` -> `[.]`)."""
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    if ";" in raw:
+        parts = [_defang_single(part) for part in raw.split(";") if part.strip()]
+        return "; ".join(p for p in parts if p)
+    return _defang_single(raw)
 
 
 def refang_url(defanged: str) -> str:

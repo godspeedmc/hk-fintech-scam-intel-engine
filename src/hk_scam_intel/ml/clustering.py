@@ -12,9 +12,11 @@ from hk_scam_intel.defang import refang_url
 _TOKEN_SPLIT_RE = re.compile(r"[^a-zA-Z0-9\u4e00-\u9fff]+")
 
 _CLUSTER_LABEL_RULES: list[tuple[tuple[str, ...], str, str]] = [
+    (("carousell", "merchant", "shop", "receive-money"), "Carousell Fake-Merchant Bank Phishing", "Carousell 假買家／商戶銀行釣魚"),
+    (("julius", "baer", "telegram", "singapore", "vercel"), "Private Bank & Telegram Impersonation", "私人銀行及 Telegram 偽冒騙案"),
     (("reward", "points", "redeem", "sms", "短訊", "積分"), "SMS Reward & Points Expiry Lures", "釣魚短訊及積分到期誘餌"),
     (("ebanking", "login", "auth", "verify", "portal", "網上"), "E-Banking Credential Harvesting", "網上理財登入憑證竊取"),
-    (("unlock", "alert", "email", "mail", "電郵", "alert"), "Account-Lock Phishing Emails", "戶口異常及解鎖釣魚電郵"),
+    (("unlock", "alert", "email", "mail", "電郵"), "Account-Lock Phishing Emails", "戶口異常及解鎖釣魚電郵"),
     (("hotline", "callback", "phone", "call", "來電", "電話"), "Bogus Hotline & Voice Impersonation", "偽冒銀行熱線及語音來電"),
     (("apk", "app", "download", "mobile", "應用程式"), "Fake Banking Mobile Apps (APK)", "偽冒銀行流動應用程式"),
     (("promo", "offer", "claim", "social", "專頁", "社交"), "Social Media Promo Impersonation", "社交媒體優惠假專頁"),
@@ -34,12 +36,19 @@ def _build_corpus_doc(rec: dict[str, Any]) -> str:
     return " ".join(p for p in parts if p).strip()
 
 
-def _infer_cluster_names(top_terms: list[str], dominant_vec_en: str, dominant_vec_zh: str, idx: int) -> tuple[str, str]:
+def _infer_cluster_names(
+    top_terms: list[str],
+    dominant_vec_en: str,
+    dominant_vec_zh: str,
+    dom_bank_en: str,
+    dom_bank_zh: str,
+    idx: int,
+) -> tuple[str, str]:
     joined = " ".join(top_terms).lower() + " " + dominant_vec_en.lower() + " " + dominant_vec_zh
     for keywords, name_en, name_zh in _CLUSTER_LABEL_RULES:
         if any(k in joined for k in keywords):
             return name_en, name_zh
-    return f"Campaign Cluster #{idx + 1} ({dominant_vec_en})", f"詐騙活動群組 #{idx + 1}（{dominant_vec_zh}）"
+    return f"{dom_bank_en} — {dominant_vec_en}", f"{dom_bank_zh} — {dominant_vec_zh}"
 
 
 def cluster_phishing_campaigns(
@@ -128,10 +137,14 @@ def cluster_phishing_campaigns(
         vec_counts = Counter((r["scam_type_en"], r["scam_type_zh"]) for r in subset)
         dom_vec_en, dom_vec_zh = vec_counts.most_common(1)[0][0]
 
-        name_en, name_zh = _infer_cluster_names(top_terms, dom_vec_en, dom_vec_zh, cid)
+        dom_bank_en = dom_bank.name_en if dom_bank else dom_bank_id
+        dom_bank_zh = dom_bank.name_zh if dom_bank else dom_bank_id
+        name_en, name_zh = _infer_cluster_names(
+            top_terms, dom_vec_en, dom_vec_zh, dom_bank_en, dom_bank_zh, cid
+        )
         if name_en in used_names:
-            name_en = f"{name_en} ({dom_bank.name_en if dom_bank else dom_bank_id.upper()})"
-            name_zh = f"{name_zh}（{dom_bank.name_zh if dom_bank else dom_bank_id}）"
+            name_en = f"{name_en} ({dom_bank_en})" if dom_bank_en not in name_en else f"{name_en} #{cid + 1}"
+            name_zh = f"{name_zh}（{dom_bank_zh}）" if dom_bank_zh not in name_zh else f"{name_zh} #{cid + 1}"
         used_names.add(name_en)
 
         dates = sorted(str(r["issue_date"]) for r in subset)

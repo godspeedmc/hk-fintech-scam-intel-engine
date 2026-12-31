@@ -166,7 +166,8 @@ def export_pages_bundle(
         )
 
     latest_wave = waves[-1] if waves else {}
-    top_bank = banks[0] if banks else {}
+    named_banks = [b for b in banks if b.get("bank_id") != "other"]
+    top_bank = named_banks[0] if named_banks else (banks[0] if banks else {})
     modes = source_modes or {"hkma_fraud_scams": "snapshot", "hkma_scam_alerts": "snapshot", "hkpf": "snapshot"}
     overall_mode = "live" if modes.get("hkma_fraud_scams") == "live" else "snapshot"
 

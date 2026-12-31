@@ -19,6 +19,17 @@ def test_defang_http_and_strips_html_chars() -> None:
     assert "<" not in defanged and ">" not in defanged
 
 
+def test_defang_idempotent_and_semicolon_list() -> None:
+    already = "hxxps://t[.]me/Bank_Of_singapore2"
+    assert defang_url(already) == already
+    assert "[[.]]" not in defang_url(already)
+
+    multi = "http://bocomhk[.]com/;https://evil-second.top/login"
+    res = defang_url(multi)
+    assert "http://" not in res and "https://" not in res and "[[.]]" not in res
+    assert res == "hxxp://bocomhk[.]com/; hxxps://evil-second[.]top/login"
+
+
 def test_defang_text_preserves_hkma_but_defangs_phishing() -> None:
     msg = (
         "Alert from https://www.hkma.gov.hk/eng/news/ regarding bogus site "

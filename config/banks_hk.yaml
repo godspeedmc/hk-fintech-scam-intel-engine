@@ -419,6 +419,126 @@ banks:
     region_en: Hong Kong Island
     region_zh: 香港島
 
+  - bank_id: shacom
+    name_en: Shanghai Commercial Bank
+    name_zh: 上海商業銀行
+    bank_type: retail
+    official_domains:
+      - shacombank.com.hk
+    aliases:
+      - shanghai commercial
+      - shacom
+      - 上海商業銀行
+    hq_lat: 22.2815
+    hq_lon: 114.1578
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: chiyu
+    name_en: Chiyu Banking Corporation
+    name_zh: 集友銀行
+    bank_type: retail
+    official_domains:
+      - chiyubank.com
+    aliases:
+      - chiyu
+      - cybhk
+      - 集友銀行
+    hq_lat: 22.2846
+    hq_lon: 114.1552
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: ccbasia
+    name_en: China Construction Bank (Asia)
+    name_zh: 中國建設銀行（亞洲）
+    bank_type: retail
+    official_domains:
+      - asia.ccb.com
+    aliases:
+      - china construction bank
+      - ccb (asia)
+      - ccbasia
+      - 建設銀行
+      - 建行亞洲
+    hq_lat: 22.2812
+    hq_lon: 114.1604
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: bocom
+    name_en: Bank of Communications (HK)
+    name_zh: 交通銀行（香港）
+    bank_type: retail
+    official_domains:
+      - hk.bankcomm.com
+    aliases:
+      - bank of communications
+      - bocom
+      - 交通銀行
+    hq_lat: 22.2819
+    hq_lon: 114.1583
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: ncb
+    name_en: Nanyang Commercial Bank
+    name_zh: 南洋商業銀行
+    bank_type: retail
+    official_domains:
+      - ncb.com.hk
+    aliases:
+      - nanyang commercial
+      - ncb
+      - 南洋商業銀行
+    hq_lat: 22.2856
+    hq_lon: 114.1544
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: fubon
+    name_en: Fubon Bank (Hong Kong)
+    name_zh: 富邦銀行（香港）
+    bank_type: retail
+    official_domains:
+      - fubonbank.com.hk
+    aliases:
+      - fubon
+      - 富邦銀行
+    hq_lat: 22.2828
+    hq_lon: 114.1566
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
+  - bank_id: juliusbaer
+    name_en: Bank Julius Baer (HK)
+    name_zh: 瑞士寶盛銀行（香港）
+    bank_type: retail
+    official_domains:
+      - juliusbaer.com
+    aliases:
+      - julius baer
+      - juliusbaer
+      - 瑞士寶盛
+    hq_lat: 22.2833
+    hq_lon: 114.1585
+    district_en: Central & Western
+    district_zh: 中西區
+    region_en: Hong Kong Island
+    region_zh: 香港島
+
   - bank_id: other
     name_en: Other Licensed Bank / SVF
     name_zh: 其他持牌銀行／儲值支付工具

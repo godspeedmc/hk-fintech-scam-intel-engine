@@ -1330,13 +1330,15 @@
         const safePr = (r.pr_url && r.pr_url.startsWith("https://www.hkma.gov.hk/"))
           ? `<a href="${r.pr_url}" target="_blank" rel="noopener noreferrer" class="text-sky-400 hover:underline">${t("prLink")} ↗</a>`
           : `<span class="text-slate-600">—</span>`;
+        const fullIoc = String(r.fraud_url_defanged || "");
+        const displayIoc = fullIoc.length > 95 ? `${fullIoc.slice(0, 92)}…` : fullIoc;
         return `
           <tr class="hover:bg-slate-800/40">
             <td class="py-2 px-2 font-mono text-slate-300 whitespace-nowrap">${r.alert_date}</td>
             <td class="py-2 px-2 font-semibold text-white whitespace-nowrap">${isZh ? r.bank_name_zh : r.bank_name_en}</td>
             <td class="py-2 px-2 text-amber-300 whitespace-nowrap">${isZh ? r.scam_type_zh : r.scam_type_en}</td>
             <td class="py-2 px-2 text-purple-300">${isZh ? r.cluster_name_zh : r.cluster_name_en}</td>
-            <td class="py-2 px-2"><code class="ioc-code text-rose-300 bg-rose-950/30 px-1.5 py-0.5 rounded">${r.fraud_url_defanged}</code></td>
+            <td class="py-2 px-2" title="${fullIoc.replaceAll('"', '&quot;')}"><code class="ioc-code text-rose-300 bg-rose-950/30 px-1.5 py-0.5 rounded">${displayIoc}</code></td>
             <td class="py-2 px-2 whitespace-nowrap">${safePr}</td>
           </tr>
         `;
