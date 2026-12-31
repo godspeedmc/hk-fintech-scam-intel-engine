@@ -166,29 +166,40 @@ def analyze_typosquatting(raw_input: str, banks: tuple[HKBank, ...] | None = Non
             _, off_reg, _ = split_domain_parts(off_lower)
             off_stem = off_reg.split(".")[0] if off_reg else off_lower
 
-            dist_full = levenshtein_distance(reg_domain or host, off_reg or off_lower)
             dist_stem = levenshtein_distance(host_stem, off_stem)
             dist_norm = levenshtein_distance(norm_stem, off_stem)
-
-            sim_full = jaro_winkler_similarity(reg_domain or host, off_reg or off_lower)
             sim_stem = jaro_winkler_similarity(host_stem, off_stem)
             sim_norm = jaro_winkler_similarity(norm_stem, off_stem)
 
-            # Check if brand alias is explicitly embedded in hostname or normalized hostname
             alias_in_host = any(
                 a.replace(" ", "") in host or a.replace(" ", "") in norm_host
                 for a in bank.aliases
                 if a.isascii() and len(a.replace(" ", "")) >= 3
             )
-            effective_sim = max(sim_full, sim_stem, sim_norm)
+            effective_dist = min(dist_stem, dist_norm)
+            effective_sim = max(sim_stem, sim_norm)
             if alias_in_host:
                 effective_sim = max(effective_sim, 0.92)
-            effective_dist = min(dist_full, dist_stem, dist_norm)
+                effective_dist = min(effective_dist, 2)
 
             used_homoglyph = (
                 norm_host != host
-                and (dist_norm < dist_stem or any(a.replace(" ", "") in norm_host and a.replace(" ", "") not in host for a in bank.aliases if a.isascii() and len(a.replace(" ", "")) >= 3))
+                and (
+                    dist_norm < dist_stem
+                    or any(
+                        a.replace(" ", "") in norm_host and a.replace(" ", "") not in host
+                        for a in bank.aliases
+                        if a.isascii() and len(a.replace(" ", "")) >= 3
+                    )
+                )
             )
+
+            max_allowed_dist = 4 if len(off_stem) >= 8 else 3
+            is_plausible_typo = alias_in_host or (
+                effective_sim >= 0.84 and effective_dist <= max_allowed_dist
+            )
+            if not is_plausible_typo:
+                continue
 
             if (effective_sim > best_sim) or (
                 effective_sim == best_sim and effective_dist < best_dist
@@ -200,11 +211,11 @@ def analyze_typosquatting(raw_input: str, banks: tuple[HKBank, ...] | None = Non
                 homoglyph_hit = used_homoglyph
 
     # Fallback: check SMS/text mentions of bank names when no URL host matched closely
-    if best_bank is None or best_sim < 0.65:
+    if best_bank is None:
         for bank in bank_list:
             if bank.bank_id == "other":
                 continue
-            if any(a in lowered_text for a in bank.aliases if a):
+            if any(a in lowered_text for a in bank.aliases if a and len(a) >= 3):
                 best_bank = bank
                 best_domain = bank.official_domains[0] if bank.official_domains else ""
                 best_sim = max(best_sim, 0.78)
@@ -213,9 +224,9 @@ def analyze_typosquatting(raw_input: str, banks: tuple[HKBank, ...] | None = Non
 
     if best_bank is None:
         return TyposquatResult(
-            closest_bank_id="other",
-            closest_bank_en="Other Licensed Bank / SVF",
-            closest_bank_zh="其他持牌銀行／儲值支付工具",
+            closest_bank_id="none",
+            closest_bank_en="None Detected",
+            closest_bank_zh="未偵測到偽冒銀行",
             closest_official_domain="",
             min_edit_distance=12,
             max_similarity=0.0,

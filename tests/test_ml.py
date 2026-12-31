@@ -54,6 +54,12 @@ def test_typosquatting_and_homoglyphs() -> None:
     assert mal_typo.closest_bank_id == "hsbc"
 
 
+    # General non-bank legitimate websites must NOT falsely match an HK bank
+    gh_typo = analyze_typosquatting("https://github.com/godspeedmc?tab=repositories")
+    assert gh_typo.closest_bank_id == "none"
+    assert gh_typo.is_exact_official_domain is False
+
+
 def test_clustering_and_dual_head_classifier(tmp_path: Path) -> None:
     pytest.importorskip("sklearn")
     pytest.importorskip("lightgbm")
@@ -72,7 +78,13 @@ def test_clustering_and_dual_head_classifier(tmp_path: Path) -> None:
     scorer = FraudScorer(model)
     phish_score = scorer.score("https://personal.hsbc-hk-ebanking-login.top/auth/verify")
     benign_score = scorer.score("https://www.hsbc.com.hk/personal/")
+    github_score = scorer.score("https://github.com/godspeedmc?tab=repositories")
+    google_score = scorer.score("https://www.google.com/search?q=hong+kong")
     assert phish_score["risk_score"] >= 75.0
     assert phish_score["target_bank_id"] == "hsbc"
     assert benign_score["risk_score"] <= 25.0
     assert benign_score["is_exact_official_domain"] is True
+    assert github_score["risk_score"] < 30.0
+    assert github_score["target_bank_id"] == "none"
+    assert google_score["risk_score"] < 30.0
+    assert google_score["target_bank_id"] == "none"

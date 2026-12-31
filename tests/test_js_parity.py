@@ -19,6 +19,8 @@ SAMPLE_INPUTS = [
     "https://www.hsbc.com.hk/personal/",
     "https://mox.com/en/security/",
     "https://www.hkma.gov.hk/eng/smart-consumers/beware-of-fraudsters/",
+    "https://github.com/godspeedmc?tab=repositories",
+    "https://en.wikipedia.org/wiki/Hong_Kong",
 ]
 
 

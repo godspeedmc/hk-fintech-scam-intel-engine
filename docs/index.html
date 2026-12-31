@@ -803,11 +803,9 @@
           if (!host) continue;
           const [, offReg] = splitDomainParts(offL);
           const offStem = offReg ? offReg.split(".")[0] : offL;
-          const dFull = levenshtein(reg || host, offReg || offL);
           const dStem = levenshtein(hostStem, offStem);
           const dNorm = levenshtein(normStem, offStem);
           let effSim = Math.max(
-            jaroWinkler(reg || host, offReg || offL),
             jaroWinkler(hostStem, offStem),
             jaroWinkler(normStem, offStem)
           );
@@ -815,22 +813,28 @@
             const c = a.replaceAll(" ", "");
             return c.length >= 3 && /^[\x00-\x7F]+$/.test(c) && (host.includes(c) || normHost.includes(c));
           });
-          if (aliasHit) effSim = Math.max(effSim, 0.92);
-          const effDist = Math.min(dFull, dStem, dNorm);
+          let effDist = Math.min(dStem, dNorm);
+          if (aliasHit) {
+            effSim = Math.max(effSim, 0.92);
+            effDist = Math.min(effDist, 2);
+          }
           const usedHomo = normHost !== host && (
             dNorm < dStem || (b.aliases || []).some(a => {
               const c = a.replaceAll(" ", "");
               return c.length >= 3 && /^[\x00-\x7F]+$/.test(c) && normHost.includes(c) && !host.includes(c);
             })
           );
+          const maxAllowedDist = offStem.length >= 8 ? 4 : 3;
+          const isPlausibleTypo = aliasHit || (effSim >= 0.84 && effDist <= maxAllowedDist);
+          if (!isPlausibleTypo) continue;
           if (effSim > bestSim || (effSim === bestSim && effDist < bestDist)) {
             bestSim = effSim; bestDist = effDist; bestBank = b; bestDom = offL; homoHit = usedHomo;
           }
         }
       }
-      if (!bestBank || bestSim < 0.65) {
+      if (!bestBank) {
         for (const b of banks) {
-          if ((b.aliases || []).some(a => a && loweredFull.includes(a))) {
+          if ((b.aliases || []).some(a => a && a.length >= 3 && loweredFull.includes(a))) {
             bestBank = b; bestDom = (b.official_domains || [""])[0]; bestSim = Math.max(bestSim, 0.78); bestDist = Math.min(bestDist, 4);
             break;
           }
@@ -907,7 +911,7 @@
         defanged: defangedDisplay,
         score,
         tier,
-        bank: bestBank || { bank_id: "other", name_en: "Other HK Institution", name_zh: "其他香港金融機構" },
+        bank: bestBank || { bank_id: "none", name_en: "None Detected", name_zh: "未偵測到偽冒銀行" },
         officialDomain: bestDom || "—",
         editDist: bestBank ? Math.min(bestDist, 20) : 12,
         sim: bestBank ? bestSim : 0,
@@ -991,7 +995,7 @@
       document.getElementById("res-bank").textContent = isZh ? r.bank.name_zh : r.bank.name_en;
       document.getElementById("res-vector").textContent = `${isZh ? r.predVecLabels.zh : r.predVecLabels.en} (${r.vecConf}%)`;
       document.getElementById("res-official-domain").textContent = r.officialDomain;
-      document.getElementById("res-typo-metrics").textContent = `d=${r.editDist} · ${(r.sim * 100).toFixed(0)}%`;
+      document.getElementById("res-typo-metrics").textContent = r.bank.bank_id === "none" ? "—" : `d=${r.editDist} · ${(r.sim * 100).toFixed(0)}%`;
 
       const officialStatusEl = document.getElementById("res-official-status");
       if (r.exactOfficial) {
@@ -1000,6 +1004,16 @@
       } else if (r.homoglyph) {
         officialStatusEl.textContent = "⚠ " + t("homoglyphMsg");
         officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300";
+      } else if (r.bank.bank_id === "none" && r.tier === "low") {
+        officialStatusEl.textContent = isZh
+          ? "✓ 未偵測到偽冒香港銀行或高危釣魚特徵。"
+          : "✓ No Hong Kong bank impersonation or phishing signals detected.";
+        officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300";
+      } else if (r.bank.bank_id === "none") {
+        officialStatusEl.textContent = isZh
+          ? "⚠ 未對應至持牌香港銀行，但網址包含可疑詞彙或高危域名特徵。"
+          : "⚠ Not matched to a licensed HK bank, but lexical/TLD phishing risk signals were detected.";
+        officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200";
       } else {
         officialStatusEl.textContent = "⚠ " + t("typosquatMsg");
         officialStatusEl.className = "text-xs px-3 py-2 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200";

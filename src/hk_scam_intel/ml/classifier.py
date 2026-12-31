@@ -136,6 +136,102 @@ BENIGN_HK_OFFICIAL_URLS: tuple[str, ...] = (
     "https://www.pcpd.org.hk/english/index.html",
 )
 
+# Diverse legitimate global & HK non-bank URLs so the binary classifier learns genuine phishing
+# signals (typosquatting, high-risk TLDs, urgency lures, brand spoofing) rather than flagging
+# ordinary websites like github.com, google.com, or wikipedia.org.
+BENIGN_GENERAL_WEB_URLS: tuple[str, ...] = (
+    "https://github.com/",
+    "https://github.com/explore",
+    "https://github.com/godspeedmc?tab=repositories",
+    "https://github.com/python/cpython",
+    "https://github.com/duckdb/duckdb",
+    "https://docs.github.com/en/actions",
+    "https://gist.github.com/",
+    "https://godspeedmc.github.io/",
+    "https://www.google.com/",
+    "https://www.google.com/search?q=hong+kong+fintech",
+    "https://mail.google.com/",
+    "https://drive.google.com/",
+    "https://docs.google.com/spreadsheets/",
+    "https://scholar.google.com/",
+    "https://www.youtube.com/",
+    "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://www.linkedin.com/",
+    "https://www.linkedin.com/jobs/search/?location=Hong+Kong",
+    "https://en.wikipedia.org/wiki/Hong_Kong",
+    "https://zh.wikipedia.org/wiki/%E9%A6%99%E6%B8%AF",
+    "https://stackoverflow.com/questions",
+    "https://www.microsoft.com/en-hk/",
+    "https://learn.microsoft.com/en-us/",
+    "https://www.apple.com/hk/",
+    "https://www.apple.com/hk/zh/",
+    "https://developer.apple.com/documentation/",
+    "https://www.amazon.com/",
+    "https://aws.amazon.com/documentation/",
+    "https://www.cloudflare.com/",
+    "https://developers.cloudflare.com/",
+    "https://www.python.org/downloads/",
+    "https://pypi.org/project/duckdb/",
+    "https://www.npmjs.com/package/react",
+    "https://duckdb.org/docs/",
+    "https://streamlit.io/gallery",
+    "https://scikit-learn.org/stable/",
+    "https://plotly.com/python/",
+    "https://www.kaggle.com/datasets",
+    "https://huggingface.co/models",
+    "https://medium.com/",
+    "https://substack.com/",
+    "https://www.notion.so/",
+    "https://www.figma.com/",
+    "https://www.canva.com/",
+    "https://vercel.com/docs",
+    "https://www.netlify.com/",
+    "https://www.supabase.com/docs",
+    "https://www.docker.com/",
+    "https://kubernetes.io/docs/home/",
+    "https://www.reddit.com/r/HongKong/",
+    "https://news.ycombinator.com/",
+    "https://www.bloomberg.com/asia",
+    "https://www.reuters.com/world/asia-pacific/",
+    "https://www.ft.com/",
+    "https://www.wsj.com/",
+    "https://www.nytimes.com/",
+    "https://www.bbc.com/news",
+    "https://www.economist.com/",
+    "https://www.scmp.com/news/hong-kong",
+    "https://www.thestandard.com.hk/",
+    "https://www.hk01.com/",
+    "https://news.rthk.hk/rthk/en/",
+    "https://www.hktvmall.com/",
+    "https://www.openrice.com/en/hongkong",
+    "https://www.cathaypacific.com/cx/en_HK.html",
+    "https://www.hongkongairport.com/en/",
+    "https://www.hku.hk/",
+    "https://www.cuhk.edu.hk/english/index.html",
+    "https://hkust.edu.hk/",
+    "https://www.polyu.edu.hk/en/",
+    "https://www.cityu.edu.hk/",
+    "https://www.hkbu.edu.hk/",
+    "https://www.stripe.com/en-hk",
+    "https://www.paypal.com/hk/home",
+    "https://www.visa.com.hk/en_HK",
+    "https://www.mastercard.com.hk/en-hk.html",
+    "https://www.dropbox.com/",
+    "https://slack.com/",
+    "https://zoom.us/",
+    "https://www.atlassian.com/software/jira",
+    "https://gitlab.com/explore",
+    "https://bitbucket.org/",
+    "https://www.npmjs.com/",
+    "https://nodejs.org/en",
+    "https://tailwindcss.com/docs",
+    "https://leafletjs.com/",
+    "https://www.openstreetmap.org/",
+    "https://www.iana.org/domains",
+    "https://www.w3.org/",
+    "https://developer.mozilla.org/en-US/docs/Web",
+)
+
 
 def tokenize_for_tfidf(text: str) -> list[str]:
     """Deterministic tokenizer shared by Python and browser JS TF-IDF."""
@@ -202,7 +298,7 @@ def train_dual_head_models(
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import StandardScaler
 
-    # --- Head 1: Binary Phishing vs Official HK Benign URLs ---
+    # --- Head 1: Binary Phishing vs Official HK Benign + General Legitimate Web URLs ---
     seen_pos: set[str] = set()
     pos_texts: list[str] = []
     for r in fraud_scams:
@@ -225,7 +321,7 @@ def train_dual_head_models(
                     pos_texts.append(cand)
                 if len(pos_texts) >= 200:
                     break
-    neg_texts = list(BENIGN_HK_OFFICIAL_URLS)
+    neg_texts = list(BENIGN_HK_OFFICIAL_URLS) + list(BENIGN_GENERAL_WEB_URLS)
 
     all_texts = pos_texts + neg_texts
     y_bin = np.array([1] * len(pos_texts) + [0] * len(neg_texts), dtype=int)
