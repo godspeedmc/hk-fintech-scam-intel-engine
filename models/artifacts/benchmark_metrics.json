@@ -11,10 +11,10 @@
     "recall": 0.9868
   },
   "lightgbm": {
-    "roc_auc": 0.9894,
-    "pr_auc": 0.9972,
-    "f1": 0.9868,
-    "precision": 0.9868,
-    "recall": 0.9868
+    "roc_auc": 0.9906,
+    "pr_auc": 0.9974,
+    "f1": 0.9801,
+    "precision": 0.9801,
+    "recall": 0.9801
   }
 }
